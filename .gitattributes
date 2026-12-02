@@ -1,0 +1,5 @@
+*.bin binary
+*.png binary
+*.hex -text
+*.sh text eol=lf
+*.tcl text eol=lf

@@ -1,0 +1,21 @@
+{
+  "model": "ZKC26B-NAE4",
+  "board_marking": "ZK_EL_OM26V/26SM/26SF_V1.3",
+  "soc": "OnMicro OM6626B",
+  "stock_panel_selector": "0xb8",
+  "display": {
+    "controller": "JD79661",
+    "pixels": [152, 296],
+    "active_area_mm": [31, 60],
+    "pixel_codes": ["black", "white", "yellow", "red"],
+    "spi": {"controller": 1, "mode": 0, "frequency_hz": 8000000, "cs": 22, "sclk": 15, "mosi": 21},
+    "dc": 20,
+    "reset": {"gpio": 16, "active": "low"},
+    "busy": {"gpio": 3, "active": "low"},
+    "power_enable": {"gpio": 7, "active": "high", "managed_by": "panel driver"}
+  },
+  "debug": {"swclk": 0, "swdio": 1, "reset": 13, "boot": 4, "uart_tx": 5, "uart_rx": 6},
+  "rgb_led": {"red": 4, "green": 18, "blue": 17, "active": "low"},
+  "i2c": {"build_flag": "I2C=1", "controller": 0, "scl": 0, "sda": 1, "frequency_hz": 100000, "nfc_address": "0x55", "ntag_enable_gpio": 19, "ntag_enable_level": "high"},
+  "battery": {"capacity_mah": null, "chemistry": null, "telemetry_implemented": false}
+}

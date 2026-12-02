@@ -1,0 +1,456 @@
+#include <string.h>
+
+#include "od_port.h"
+#include "opendisplay_protocol.h"
+#if OD_ENABLE_I2C
+#include "nfc.h"
+#endif
+#include "uzlib.h"
+
+#define TRANSFER_IDLE_TICKS OD_TICKS(15000u)
+#define MAX_COMPRESSED_BYTES (OD_IMAGE_BYTES + 1024u)
+#define DIRECT_START_MAX 200u
+#define DIRECT_DATA_MAX 230u
+
+static const char build_sha[] = OD_BUILD_SHA;
+enum { BUILD_SHA_LEN = sizeof(build_sha) - 1 };
+OD_STATIC_ASSERT(BUILD_SHA_LEN == 12, "Build fingerprint must fit a default GATT MTU");
+
+enum TransferMode { TRANSFER_IDLE, TRANSFER_DIRECT, TRANSFER_PIPE };
+enum PipeDataError { PIPE_DATA_DECOMPRESS = 2, PIPE_DATA_SIZE = 3, PIPE_DATA_PROTOCOL = 4 };
+
+static struct {
+    enum TransferMode mode;
+    bool compressed;
+    bool inflate_done;
+    size_t received;
+    size_t written;
+    uint16_t pipe_frame;
+    uint32_t pipe_chunks;
+    uint32_t last_data;
+} transfer;
+static bool report_refresh;
+static uint8_t image[OD_IMAGE_BYTES];
+
+static const struct ConfigPacket {
+    struct OuterPacketHeader outer;
+    struct SinglePacketHeader system_header;
+    struct SystemConfig system;
+    struct SinglePacketHeader manufacturer_header;
+    struct ManufacturerData manufacturer;
+    struct SinglePacketHeader power_header;
+    struct PowerOption power;
+    struct SinglePacketHeader display_header;
+    struct DisplayConfig display;
+    struct SinglePacketHeader led_header;
+    struct LedConfig led;
+#if OD_ENABLE_I2C
+    struct SinglePacketHeader bus_header;
+    struct DataBus bus;
+    struct SinglePacketHeader nfc_header;
+    struct NfcConfig nfc;
+#endif
+} __attribute__((packed)) config = {
+    .outer = {.version = OD_CONFIG_VERSION},
+    .system_header = {0, OD_PKT_SYSTEM},
+    .system = {
+        .ic_type = OD_IC_TYPE_OM6626B,
+        .communication_modes = OD_COMM_MODE_BLE,
+        .pwr_pin = OD_PIN_UNUSED,
+        .pwr_pin_2 = OD_PIN_UNUSED,
+        .pwr_pin_3 = OD_PIN_UNUSED,
+    },
+    .manufacturer_header = {1, OD_PKT_MANUFACTURER},
+    .manufacturer = {
+        .manufacturer_id = OD_MANUFACTURER_DIY,
+        .board_revision = 13,
+        .simple_config_driver_index = 34,
+        .simple_config_display_index = 50,
+    },
+    .power_header = {2, OD_PKT_POWER},
+    .power = {
+        .power_mode = OD_POWER_MODE_BATTERY,
+        .battery_sense_pin = OD_PIN_UNUSED,
+        .battery_sense_enable_pin = OD_PIN_UNUSED,
+    },
+    .display_header = {3, OD_PKT_DISPLAY},
+    .display = {
+        .display_technology = OD_DISPLAY_TECH_E_PAPER,
+        .panel_ic_type = OD_PANEL_IC_JD79661_026_BWRY,
+        .pixel_width = OD_WIDTH, .pixel_height = OD_HEIGHT,
+        .active_width_mm = 31, .active_height_mm = 60,
+        .reset_pin = OD_EPD_RESET, .busy_pin = OD_EPD_BUSY,
+        .dc_pin = OD_EPD_DC, .cs_pin = OD_EPD_CS, .data_pin = OD_EPD_MOSI,
+        .color_scheme = OD_COLOR_SCHEME_BWRY,
+        .transmission_modes = OD_TRANSMISSION_MODE_DIRECT_WRITE |
+                              OD_TRANSMISSION_MODE_PIPE_WRITE |
+                              OD_TRANSMISSION_MODE_ZIP |
+                              OD_TRANSMISSION_MODE_STREAMING_DECOMPRESSION,
+        .clk_pin = OD_EPD_SCLK, .cs_pin_2 = OD_PIN_UNUSED,
+    },
+    .led_header = {4, OD_PKT_LED},
+    .led = {
+        .led_type = OD_LED_TYPE_RGB,
+        .led_1_r = OD_LED_R, .led_2_g = OD_LED_G, .led_3_b = OD_LED_B,
+        .led_4 = OD_PIN_UNUSED,
+        .led_flags = OD_LED_FLAG_LED1_INVERT | OD_LED_FLAG_LED2_INVERT | OD_LED_FLAG_LED3_INVERT,
+    },
+#if OD_ENABLE_I2C
+    .bus_header = {5, OD_PKT_DATA_BUS},
+    .bus = {
+        .bus_type = OD_BUS_TYPE_I2C, .pin_1 = OD_I2C_SCL, .pin_2 = OD_I2C_SDA,
+        .pin_3 = OD_PIN_UNUSED, .pin_4 = OD_PIN_UNUSED, .pin_5 = OD_PIN_UNUSED,
+        .pin_6 = OD_PIN_UNUSED, .pin_7 = OD_PIN_UNUSED, .bus_speed_hz = OD_I2C_HZ,
+        .pullups = 3,
+    },
+    .nfc_header = {6, OD_PKT_NFC},
+    .nfc = {
+        .flags = OD_NFC_FLAG_ENABLED,
+        .field_detect_pin = OD_PIN_UNUSED, .power_pin = OD_PIN_UNUSED,
+    },
+#endif
+};
+
+/* One chunk starts with six bytes of framing and all others use four. */
+OD_STATIC_ASSERT(sizeof(config) + 2 <= 14 + (OD_CONFIG_MAX_FRAMES - 1) * 16,
+                 "config requires more GATT notifications than reserved");
+
+static uint16_t get_le16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | (uint16_t)p[1] << 8);
+}
+
+static uint32_t get_le32(const uint8_t *p)
+{
+    return get_le16(p) | (uint32_t)get_le16(p + 2) << 16;
+}
+
+static void put_le16(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)value;
+    p[1] = (uint8_t)(value >> 8);
+}
+
+static bool reply(uint8_t status, uint8_t opcode)
+{
+    const uint8_t data[] = {status, opcode};
+    return od_notify(data, sizeof(data));
+}
+
+static uint16_t config_crc(const uint8_t *data, size_t size)
+{
+    uint16_t crc = OD_CONFIG_CRC_INIT;
+    for (size_t i = 0; i < size; ++i) {
+        crc ^= (uint16_t)data[i] << 8;
+        for (unsigned bit = 0; bit < 8; ++bit) {
+            uint16_t top = crc & 0x8000u;
+            crc = (uint16_t)(crc << 1);
+            if (top) crc ^= OD_CONFIG_CRC_POLY;
+        }
+    }
+    return crc;
+}
+
+static void send_config(uint16_t capacity)
+{
+    uint8_t blob[sizeof(config) + 2];
+    uint8_t frame[MAX_RESPONSE_DATA_SIZE] = {RESP_ACK, RESP_CONFIG_READ};
+    memcpy(blob, &config, sizeof(config));
+    put_le16(blob + sizeof(config), config_crc(blob, sizeof(config)));
+    put_le16(blob, sizeof(blob));
+
+    if (capacity > sizeof(frame)) capacity = sizeof(frame);
+    if (capacity < 7) return;
+    for (size_t sent = 0, chunk = 0; sent < sizeof(blob); ++chunk) {
+        size_t header = chunk == 0 ? 6 : 4;
+        size_t count = sizeof(blob) - sent;
+        if (count > capacity - header) count = capacity - header;
+        put_le16(frame + 2, (uint16_t)chunk);
+        if (chunk == 0) put_le16(frame + 4, sizeof(blob));
+        memcpy(frame + header, blob + sent, count);
+        if (!od_notify(frame, header + count)) return;
+        sent += count;
+    }
+}
+
+static void start(enum TransferMode mode, bool compressed, uint32_t now)
+{
+    memset(&transfer, 0, sizeof(transfer));
+    transfer.mode = mode;
+    transfer.compressed = compressed;
+    transfer.last_data = now;
+    if (compressed) od_zlib_stream_reset(sizeof(image));
+}
+
+static bool consume(const uint8_t *data, size_t size, bool final)
+{
+    if (!transfer.compressed) {
+        if (size > sizeof(image) - transfer.written) return false;
+        if (size != 0) memcpy(image + transfer.written, data, size);
+        transfer.written += size;
+        return !final || transfer.written == sizeof(image);
+    }
+
+    if (size > MAX_COMPRESSED_BYTES - transfer.received) return false;
+    transfer.received += size;
+    if (transfer.inflate_done) return size == 0;
+    if (od_zlib_stream_push(data, size, final) == OD_ZLIB_STATUS_ERROR) return false;
+
+    for (;;) {
+        /* Once all pixels are decoded, give the parser space to finish the
+         * trailer. The configured output limit rejects a further pixel. */
+        uint8_t extra;
+        size_t produced;
+        size_t remaining = sizeof(image) - transfer.written;
+        uint8_t *out = remaining ? image + transfer.written : &extra;
+        od_zlib_status_t status = od_zlib_stream_poll(out, remaining ? remaining : 1, &produced);
+        if (status == OD_ZLIB_STATUS_ERROR || produced > remaining) return false;
+        transfer.written += produced;
+        if (status == OD_ZLIB_STATUS_OUTPUT_READY) continue;
+        if (status == OD_ZLIB_STATUS_DONE) {
+            transfer.inflate_done = transfer.written == sizeof(image);
+            return transfer.inflate_done;
+        }
+        return !final;
+    }
+}
+
+static void pipe_start(const uint8_t *data, size_t len, uint16_t capacity, uint32_t now)
+{
+    uint8_t err = 0;
+    transfer.mode = TRANSFER_IDLE;
+    if (len < 10 || data[0] != PIPE_VERSION || od_panel_busy()) {
+        err = OD_ERR_PIPE_START_BAD_HEADER;
+    } else if (data[1] & ~(PIPE_FLAG_COMPRESSED | PIPE_FLAG_PARTIAL)) {
+        err = OD_ERR_PIPE_START_UNKNOWN_FLAG;
+    } else if (data[1] & PIPE_FLAG_PARTIAL) {
+        err = OD_ERR_PIPE_START_PARTIAL_UNSUPPORTED;
+    } else if (len != 10 || get_le16(data + 4) <= PIPE_FRAME_OVERHEAD ||
+               capacity <= PIPE_FRAME_OVERHEAD) {
+        err = OD_ERR_PIPE_START_BAD_HEADER;
+    } else if (get_le32(data + 6) != sizeof(image)) {
+        err = OD_ERR_PIPE_START_SIZE_MISMATCH;
+    }
+    if (err) {
+        const uint8_t out[] = {RESP_NACK, (uint8_t)CMD_PIPE_WRITE_START, err, 0};
+        od_notify(out, sizeof(out));
+        return;
+    }
+
+    start(TRANSFER_PIPE, (data[1] & PIPE_FLAG_COMPRESSED) != 0, now);
+    transfer.pipe_frame = get_le16(data + 4);
+    if (transfer.pipe_frame > capacity) transfer.pipe_frame = capacity;
+    if (transfer.pipe_frame > PIPE_MAX_FRAME) transfer.pipe_frame = PIPE_MAX_FRAME;
+    /* A single-frame window bounds buffering and supports retransmitting a
+     * lost ACK without appending its payload twice. */
+    uint8_t out[] = {RESP_ACK, (uint8_t)CMD_PIPE_WRITE_START, PIPE_VERSION, 1, 1, 0, 0, 1};
+    put_le16(out + 5, transfer.pipe_frame);
+    if (!od_notify(out, sizeof(out))) transfer.mode = TRANSFER_IDLE;
+}
+
+static bool pipe_sack(enum PipeDataError error)
+{
+    uint8_t out[8] = {error ? RESP_NACK : RESP_ACK, (uint8_t)CMD_PIPE_WRITE_DATA};
+    size_t pos = 2;
+    if (error) out[pos++] = (uint8_t)error;
+    out[pos++] = (uint8_t)(transfer.pipe_chunks - 1);
+    uint32_t mask = 0;
+    if (transfer.pipe_chunks > PIPE_ACK_MASK_BITS) mask = UINT32_MAX;
+    else if (transfer.pipe_chunks != 0) mask = (1u << (transfer.pipe_chunks - 1)) - 1u;
+    for (unsigned i = 0; i < 4; ++i) out[pos++] = (uint8_t)(mask >> (8 * i));
+    return od_notify(out, pos);
+}
+
+static void begin_refresh(uint8_t opcode, uint32_t now)
+{
+    transfer.mode = TRANSFER_IDLE;
+    if (!reply(RESP_ACK, opcode)) return;
+    report_refresh = true;
+    od_panel_start(image, now);
+}
+
+static void pipe_data(const uint8_t *data, size_t len, uint32_t now)
+{
+    if (transfer.mode != TRANSFER_PIPE) return;
+
+    enum PipeDataError error = 0;
+    if (len < 2 || len + 2 > transfer.pipe_frame) {
+        error = PIPE_DATA_PROTOCOL;
+    } else {
+        uint8_t seq = data[0];
+        uint8_t next = (uint8_t)transfer.pipe_chunks;
+        if (seq == next) {
+            if (consume(data + 1, len - 1, false)) ++transfer.pipe_chunks;
+            else error = transfer.compressed ? PIPE_DATA_DECOMPRESS : PIPE_DATA_SIZE;
+        } else {
+            uint8_t behind = (uint8_t)(next - seq);
+            if (behind > PIPE_ACK_MASK_BITS + 1 || behind > transfer.pipe_chunks)
+                error = PIPE_DATA_PROTOCOL;
+        }
+    }
+    transfer.last_data = now;
+    if (!pipe_sack(error) || error) {
+        transfer.mode = TRANSFER_IDLE;
+    } else if (!transfer.compressed && transfer.written == sizeof(image)) {
+        /* Upstream clients wait for an unsolicited END_ACK on full RAW PIPE. */
+        begin_refresh((uint8_t)CMD_PIPE_WRITE_END, now);
+    }
+}
+
+static void finish(uint8_t opcode, enum TransferMode mode, const uint8_t *payload,
+                   size_t len, uint32_t now)
+{
+    bool ready = transfer.mode == mode && (len == 1 || len == 5) &&
+                 payload[0] <= 1 && consume(NULL, 0, true);
+    if (ready && mode == TRANSFER_PIPE) ready = pipe_sack(0);
+    if (ready) {
+        begin_refresh(opcode, now);
+    } else {
+        transfer.mode = TRANSFER_IDLE;
+        reply(RESP_NACK, opcode);
+    }
+}
+
+void od_show_boot_banner(const uint8_t address[6], uint32_t now)
+{
+    od_boot_render(image, address);
+    od_panel_start(image, now);
+}
+
+void od_session_reset(void)
+{
+    transfer.mode = TRANSFER_IDLE;
+    report_refresh = false;
+#if OD_ENABLE_I2C
+    od_nfc_reset();
+#endif
+}
+
+void od_refresh_complete(bool success)
+{
+    if (report_refresh) {
+        report_refresh = false;
+        reply(RESP_ACK, success ? RESP_DIRECT_WRITE_REFRESH_SUCCESS :
+                                 RESP_DIRECT_WRITE_REFRESH_TIMEOUT);
+    }
+}
+
+void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t now)
+{
+    if (size < 2 || size > capacity) return;
+    if (transfer.mode != TRANSFER_IDLE && now - transfer.last_data >= TRANSFER_IDLE_TICKS)
+        transfer.mode = TRANSFER_IDLE;
+
+    uint16_t command = (uint16_t)((uint16_t)value[0] << 8 | value[1]);
+    const uint8_t *payload = value + 2;
+    size_t len = size - 2;
+    uint8_t opcode = (uint8_t)command;
+
+    switch (command) {
+    case CMD_REBOOT:
+        if (len == 0 && !od_panel_busy()) od_reboot_request();
+        else reply(RESP_NACK, opcode);
+        break;
+    case CMD_CONFIG_READ:
+        if (len == 0) send_config(capacity);
+        else reply(RESP_NACK, opcode);
+        break;
+    case CMD_FIRMWARE_VERSION: {
+        uint8_t version[6 + BUILD_SHA_LEN] = {RESP_ACK, RESP_FIRMWARE_VERSION,
+            OD_FW_MAJOR, OD_FW_MINOR, BUILD_SHA_LEN};
+        memcpy(version + 5, build_sha, BUILD_SHA_LEN);
+        version[5 + BUILD_SHA_LEN] = OD_FW_PATCH;
+        if (len == 0) od_notify(version, sizeof(version));
+        else reply(RESP_NACK, opcode);
+        break;
+    }
+    case CMD_READ_MSD: {
+        struct MsdAdvertisement msd = od_msd();
+        uint8_t response[2 + sizeof(msd)] = {RESP_ACK, RESP_MSD_READ};
+        memcpy(response + 2, &msd, sizeof(msd));
+        if (len == 0) od_notify(response, sizeof(response));
+        else reply(RESP_NACK, opcode);
+        break;
+    }
+    case CMD_READ_IDENT: {
+        const uint8_t identity[] = {RESP_ACK, CMD_READ_IDENT, OD_PROTOCOL_VERSION_MINOR,
+            OD_IDENT_TARGET_THIRD_PARTY, 1,
+            (uint8_t)config.display.panel_ic_type, (uint8_t)(config.display.panel_ic_type >> 8),
+            (uint8_t)config.display.pixel_width, (uint8_t)(config.display.pixel_width >> 8),
+            (uint8_t)config.display.pixel_height, (uint8_t)(config.display.pixel_height >> 8),
+            config.display.color_scheme};
+        if (len == 0) od_notify(identity, sizeof(identity));
+        else reply(RESP_NACK, opcode);
+        break;
+    }
+    case CMD_AUTHENTICATE: {
+        const uint8_t no_key[] = {RESP_ACK, RESP_AUTHENTICATE, AUTH_STATUS_NOT_CONFIG};
+        od_notify(no_key, sizeof(no_key));
+        break;
+    }
+    case CMD_LED_ACTIVATE: {
+        struct LedFlashPattern pattern;
+        if (len != 1 + sizeof(pattern) || payload[0] != 0 || od_panel_busy() ||
+            transfer.mode != TRANSFER_IDLE) {
+            reply(RESP_NACK, opcode);
+            break;
+        }
+        memcpy(&pattern, payload + 1, sizeof(pattern));
+        reply(od_led_start(&pattern) ? RESP_ACK : RESP_NACK, opcode);
+        break;
+    }
+    case CMD_LED_STOP:
+        if (len > 1 || (len == 1 && payload[0] != 0)) {
+            reply(RESP_NACK, opcode);
+        } else {
+            od_led_stop();
+            reply(RESP_ACK, opcode);
+        }
+        break;
+    case CMD_DIRECT_WRITE_START: {
+        transfer.mode = TRANSFER_IDLE;
+        bool compressed = len >= 4 && len <= DIRECT_START_MAX && get_le32(payload) == sizeof(image);
+        if (od_panel_busy() || (len != 0 && !compressed)) {
+            reply(RESP_NACK, opcode);
+            break;
+        }
+        start(TRANSFER_DIRECT, compressed, now);
+        bool ok = !compressed || consume(payload + 4, len - 4, false);
+        if (!reply(ok ? RESP_ACK : RESP_NACK, opcode) || !ok) transfer.mode = TRANSFER_IDLE;
+        break;
+    }
+    case CMD_DIRECT_WRITE_DATA: {
+        bool ok = transfer.mode == TRANSFER_DIRECT && len != 0 &&
+                  len <= DIRECT_DATA_MAX && consume(payload, len, false);
+        transfer.last_data = now;
+        if (!reply(ok ? RESP_ACK : RESP_NACK, opcode) || !ok) transfer.mode = TRANSFER_IDLE;
+        break;
+    }
+    case CMD_DIRECT_WRITE_END:
+        finish(opcode, TRANSFER_DIRECT, payload, len, now);
+        break;
+    case CMD_PIPE_WRITE_START:
+        pipe_start(payload, len, capacity, now);
+        break;
+    case CMD_PIPE_WRITE_DATA:
+        pipe_data(payload, len, now);
+        break;
+    case CMD_PIPE_WRITE_END:
+        finish(opcode, TRANSFER_PIPE, payload, len, now);
+        break;
+#if OD_ENABLE_I2C
+    case CMD_NFC_ENDPOINT:
+        od_nfc_command(payload, len, capacity);
+        break;
+#endif
+    case CMD_PARTIAL_WRITE_START: {
+        const uint8_t unsupported[] = {RESP_NACK, (uint8_t)CMD_PARTIAL_WRITE_START,
+                                       OD_ERR_PARTIAL_UNSUPPORTED, 0};
+        od_notify(unsupported, sizeof(unsupported));
+        break;
+    }
+    default:
+        reply(RESP_NACK, opcode);
+        break;
+    }
+}
