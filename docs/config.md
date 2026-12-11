@@ -13,7 +13,7 @@ for the two-bit color codes on the panel is: `black, white, yellow, red`. Panel 
 Toolbox configurations lacking the OM6626B preset may result in an "unknown" MCU or panel being identified, or the assignment of a different label upon subsequent export. This port does not require the proprietary Toolbox 3.x identifiers or update waveform packets; all necessary settings are embedded directly within the firmware. The configuration file serves as a reference and a backup of the settings reported by the device.
 
 ```sh
-python3 tools/check_config.py config/OD-ZKC26B.json
+python3 tools/check_config.py config/OD-ZKC21B.json
 python3 tools/check_config.py new-export.json --correct-target corrected.json
 ```
 

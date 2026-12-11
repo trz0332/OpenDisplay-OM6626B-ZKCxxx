@@ -1,4 +1,4 @@
-# OpenDisplay for ZKC26B-NAE4 with OM6626B V1.3
+# OpenDisplay for ZKC21B-NAE4 with OM6626B V1.3
 
 Target for the `ZK_EL_OM26V/26SM/26SF_V1.3` board, running the factory firmware
 OMBLE2 2.4.7607 and equipped with a 152 × 296 B/W/R/Y display panel. This port utilizes
@@ -22,14 +22,14 @@ The firmware uses `od_zlib_stream_push` and `od_zlib_stream_poll`. These functio
 
 | Variant | Output Files | Usage |
 |---|---|---|
-| `I2C=0` | `build/i2c0/opendisplay-zkc26b-nae4.{bin,hex,elf,map}` | BLE, display, RGB LED, and SWD |
-| `I2C=1` | `build/i2c1/opendisplay-zkc26b-nae4.{bin,hex,elf,map}` | BLE, display, RGB LED, NFC reads and writes, and SWD between I²C transfers |
+| `I2C=0` | `build/i2c0/opendisplay-zkc21b-nae4.{bin,hex,elf,map}` | BLE, display, RGB LED, and SWD |
+| `I2C=1` | `build/i2c1/opendisplay-zkc21b-nae4.{bin,hex,elf,map}` | BLE, display, RGB LED, NFC reads and writes, and SWD between I²C transfers |
 
 Both variants verify the initial stack pointer (SP), the Thumb reset vector, and ensure that the `BIN` and `HEX` files match. Host tests verify RAW and zlib modes, PIPE sequencing and retransmissions, connection drops, configuration fragmentation (at an MTU of 23), screen update procedures, SPI errors, BUSY signal timeouts, LED commands, and flash sequences. With `I2C=1`, the tests also verify NDEF data reading across a two-block boundary. In testing with `py-opendisplay` 8.3.1 via a software transport, all four combinations—DIRECT/PIPE and RAW/zlib—successfully transmitted an accurate frame with an MTU of 247. The PIPE mode also functioned correctly with an MTU of 23. For the DIRECT mode, this client sends 230 bytes of data per block, requiring an MTU of at least 235.
 
 ## Format and Peripherals
 
-- The BLE interface advertises a service and characteristic with the UUID `0x2446`, supporting "write," "write without response," and "notifications." The device name is `OD-ZKC26B`. MSD (Manufacturer Specific Data) uses the identifier `0x2446`. The BLE address is generated upon the first boot and stored in a dedicated NVDS region.
+- The BLE interface advertises a service and characteristic with the UUID `0x2446`, supporting "write," "write without response," and "notifications." The device name is `OD-ZKC21B`. MSD (Manufacturer Specific Data) uses the identifier `0x2446`. The BLE address is generated upon the first boot and stored in a dedicated NVDS region.
 - OpenDisplay supports reading configuration and version information, `DIRECT_WRITE` and `PIPE_WRITE` (with a window size of 1), full screen updates, and system restarts. Data transmission supports both RAW and zlib formats, with a 512-byte window. In RAW PIPE mode, the transmission concludes upon receipt of the final block; in compressed (zlib) PIPE mode, an explicit `END` command is required. The board configuration is embedded.
 - The display panel accepts 11,248 bytes per frame, with four pixels per byte (most significant pixel first). The color code sequence is: black, white, yellow, and red. The driver monitors the BUSY signal (with a timeout) and powers down the display after an update is complete. - The RGB LED is accessible via commands `0x0073` and `0x0075`. The RGB332 color value and
 brightness are converted into PWM signals for Timer 0. Patterns are executed based on a timer.

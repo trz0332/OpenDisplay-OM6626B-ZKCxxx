@@ -2,7 +2,7 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-device=${OD_DEVICE:-OD-ZKC26B}
+device=${OD_DEVICE:-OD-ZKC21B}
 
 case "${1:-}" in
     scan) shift; set -- scan "$@" ;;

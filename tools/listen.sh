@@ -47,7 +47,7 @@ stop() {
 trap 'stop; exit 130' INT
 trap 'stop; exit 143' TERM HUP
 
-printf 'Waiting for ZKC26B-NAE4 using %s. Current OpenOCD log: %s\n' "$adapter" "$log"
+printf 'Waiting for ZKC21B-NAE4 using %s. Current OpenOCD log: %s\n' "$adapter" "$log"
 while :; do
     for speed in 1000 100; do
         openocd -f "$cfg/$adapter.cfg" -f "$cfg/hold.tcl" -f "$cfg/om26-debug-profile.tcl" \

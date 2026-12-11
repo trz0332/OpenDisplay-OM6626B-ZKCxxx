@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "createdAt": "2026-12-02T00:41:05.560Z",
   "device": {
-    "name": "OD-ZKC26B",
+    "name": "OD-ZKC21B",
     "firmware": "0.1.2",
     "target": "om6626"
   },

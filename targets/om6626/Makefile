@@ -1,4 +1,4 @@
-﻿.DEFAULT_GOAL := all
+.DEFAULT_GOAL := all
 
 ROOT := ../..
 SDK_ROOT ?= $(CURDIR)/.deps/freeink/sdk
@@ -17,7 +17,7 @@ $(error I2C must be 0 or 1)
 endif
 endif
 BUILD_DIR ?= build/i2c$(I2C)
-OUT := $(BUILD_DIR)/opendisplay-zkc26b-nae4
+OUT := $(BUILD_DIR)/opendisplay-zkc21b-nae4
 ZLIB := $(UZLIB_ROOT)/src
 
 SDK_C := $(addprefix common/,om_libc_retarget.c om_printf.c om_fifo.c om_list.c om_utils.c om_log.c) \

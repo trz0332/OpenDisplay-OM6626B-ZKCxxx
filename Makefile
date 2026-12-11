@@ -25,7 +25,7 @@ build: deps
 	    -Wl,--section-start=.entry=0x2000f000,-Ttext=0x2000f200,--entry=run \
 	    tools/ram-flash.c -o $(PORT)/build/i2c$(I2C)/ram-flash.elf
 	$(CROSS_COMPILE)objcopy -O binary $(PORT)/build/i2c$(I2C)/ram-flash.elf $(PORT)/build/i2c$(I2C)/ram-flash.bin
-	cd $(PORT)/build/i2c$(I2C) && shasum -a 256 opendisplay-zkc26b-nae4.bin opendisplay-zkc26b-nae4.hex ram-flash.bin > SHA256SUMS
+	cd $(PORT)/build/i2c$(I2C) && shasum -a 256 opendisplay-zkc21b-nae4.bin opendisplay-zkc21b-nae4.hex ram-flash.bin > SHA256SUMS
 	python3 tools/image_bundle.py $(PORT)/build/i2c$(I2C)
 
 verify:

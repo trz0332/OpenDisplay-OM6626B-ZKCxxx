@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def package(tag, sdk, uzlib, qrcode):
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?", tag):
         raise ValueError("Expected a vMAJOR.MINOR.PATCH release tag")
-    name = f"opendisplay-{tag}-zkc26b-nae4"
+    name = f"opendisplay-{tag}-zkc21b-nae4"
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     output = dist / f"{name}.tar.gz"

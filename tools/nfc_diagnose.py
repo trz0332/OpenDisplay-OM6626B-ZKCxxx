@@ -67,7 +67,7 @@ async def diagnose(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device", default="OD-ZKC26B", help="Advertised name or BLE address")
+    parser.add_argument("--device", default="OD-ZKC21B", help="Advertised name or BLE address")
     parser.add_argument("--last", action="store_true", help="Read the last NFC result instead of probing")
     try:
         print(json.dumps(asyncio.run(diagnose(parser.parse_args())), indent=2))

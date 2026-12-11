@@ -104,7 +104,7 @@ void board_led_cancel(void)
 static bool i2c_ready;
 static struct BoardI2cTrace i2c_trace;
 
-/* The ZKC26B-NAE4 factory NTAG init drives GPIO19 high before I2C access. */
+/* The ZKC21B-NAE4 factory NTAG init drives GPIO19 high before I2C access. */
 static const pin_config_t ntag_pin = {
     OD_NTAG_ENABLE, {PINMUX_PAD19_GPIO_MODE_CFG}, PMU_PIN_MODE_PU, PMU_PIN_DRIVER_CURRENT_MAX
 };

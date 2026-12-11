@@ -1,13 +1,13 @@
 if {[catch {
     om26_hold
     set model_words [read_memory 0x004a7000 32 8]
-    if {[llength $model_words] != 8 || [lindex $model_words 0] != 0x000006b8 ||
+    if {[llength $model_words] != 8 || [lindex $model_words 0] != 0x000006b2 ||
         [lindex $model_words 2] != 0x0f10ff16 || [lindex $model_words 3] != 0x07031415 ||
-        [lindex $model_words 5] != 0x32434b5a || [lindex $model_words 6] != 0x4e2d4236 ||
+        [lindex $model_words 5] != 0x32434b5a || [lindex $model_words 6] != 0x4e2d4231 ||
         ([lindex $model_words 7] & 0x00ffffff) != 0x00344541} {
-        error "Board profile does not match the ZKC26B-NAE4 target"
+        error "Board profile does not match the ZKC21B-NAE4 target"
     }
-    echo "OM26_MATCH ZKC26B-NAE4"
+    echo "OM26_MATCH ZKC21B-NAE4"
     if {![info exists om26_uart]} {set om26_uart keep}
     echo "OM26_PROFILE_APPLIED [om26_profile_apply $om26_uart]"
     set began [clock milliseconds]

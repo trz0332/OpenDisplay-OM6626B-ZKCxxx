@@ -1,4 +1,4 @@
-"""Validate the files used by the ZKC26B OpenOCD flasher."""
+"""Validate the files used by the ZKC21B OpenOCD flasher."""
 
 import argparse
 import hashlib
@@ -9,7 +9,7 @@ import sys
 from verify_image import FLASH_BASE, verify
 
 
-FIRMWARE = "opendisplay-zkc26b-nae4"
+FIRMWARE = "opendisplay-zkc21b-nae4"
 LOADER = "ram-flash.bin"
 FILES = (f"{FIRMWARE}.bin", f"{FIRMWARE}.hex", LOADER)
 SECTOR = 4096

@@ -18,8 +18,8 @@ def read_backup(path):
     backup = json.loads(path.read_text(encoding="utf-8"))
     if backup["format"] != "opendisplay-config-backup" or backup["formatVersion"] != 1:
         raise ValueError("Expected OpenDisplay Toolbox backup format version 1")
-    if backup["device"]["name"] != "OD-ZKC26B":
-        raise ValueError("Expected device OD-ZKC26B")
+    if backup["device"]["name"] != "OD-ZKC21B":
+        raise ValueError("Expected device OD-ZKC21B")
     blob = bytes.fromhex(backup["config"])
     if backup["length"] != len(blob):
         raise ValueError("JSON length does not match the binary payload")
@@ -64,7 +64,7 @@ def inspect(blob):
             tuple(little(display, i) for i in (4, 6, 8, 10)) != (152, 296, 31, 60) or
             display[20:23] != bytes((0, 3, 0x1B)) or
             tuple(pins.values()) != (16, 3, 20, 22, 21, 15)):
-        raise ValueError("Display geometry, color, pins or modes do not match ZKC26B-NAE4")
+        raise ValueError("Display geometry, color, pins or modes do not match ZKC21B-NAE4")
     if power[0] != 1:
         raise ValueError("Expected battery power mode")
 
@@ -93,7 +93,7 @@ def inspect(blob):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", nargs="?", type=Path, default=ROOT / "config/OD-ZKC26B.json")
+    parser.add_argument("input", nargs="?", type=Path, default=ROOT / "config/OD-ZKC21B.json")
     parser.add_argument("--expect", type=Path, help="Compare the payload with a binary captured or emitted by the firmware")
     parser.add_argument("--variant", choices=(0, 1), type=int, help="Require the RGB and NFC layout emitted by this build variant")
     parser.add_argument("--correct-target", type=Path, metavar="OUTPUT", help="Write a new backup with device.target set to om6626")

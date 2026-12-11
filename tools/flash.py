@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check compatibility, back up, flash or verify a ZKC26B over OpenOCD."""
+"""Check compatibility, back up, flash or verify a ZKC21B over OpenOCD."""
 
 import argparse
 import binascii
@@ -144,7 +144,7 @@ def check_board(ocd):
     profile = struct.pack("<8I", *ocd.read(BASE + 0xA7000, 8))
     if (profile[:2] not in (b"\xb8\x06", b"\xb2\x06")
             or profile[8:16] != bytes.fromhex("16ff100f15140307")
-            or profile[20:31] not in (b"ZKC26B-NAE4", b"ZKC21B-NAE4")):
+            or profile[20:31] != b"ZKC21B-NAE4")
         raise RuntimeError("Board model or display profile mismatch")
 
 
@@ -276,7 +276,7 @@ def main():
             with tempfile.TemporaryDirectory(prefix="check-", dir=work) as directory:
                 check_calibration(ocd.dump(Path(directory) / "cpft.bin", BASE, APP))
             ocd.read(FLASH_BASE + total - 4, 1)
-            print(f"Compatible ZKC26B-NAE4 / OM6626B. Application fits at "
+            print(f"Compatible ZKC21B-NAE4 / OM6626B. Application fits at "
                   f"{FLASH_BASE:#010x}–{FLASH_BASE + total - 1:#010x}. No flash writes.")
             return
         if args.backup or args.write:
