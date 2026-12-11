@@ -13,8 +13,12 @@ FIRMWARE = "opendisplay-zkc26b-nae4"
 LOADER = "ram-flash.bin"
 FILES = (f"{FIRMWARE}.bin", f"{FIRMWARE}.hex", LOADER)
 SECTOR = 4096
-# The checked SRAM writer supports this bounded part of the application area.
-WRITER_END = 0x0042E000
+# Writable application range: 0x404000..0x452000 (312 KB). Same bound as
+# END_SECTOR in tools/ram-flash.c and FLASH_END in tools/verify_image.py.
+# 0x452000..0x454FFF is reserved for the firmware's image store and must not be
+# touched by the flasher, and boot + CPFT (0x400000..0x404000) stay protected by
+# FIRST_SECTOR in the RAM writer.
+WRITER_END = 0x00452000
 
 
 def read_bundle(directory: Path):

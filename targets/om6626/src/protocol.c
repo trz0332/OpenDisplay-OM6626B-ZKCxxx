@@ -1,3 +1,6 @@
+void od_image_save(void);
+#include "cal_page.h"
+#include "nvds.h"
 #include <string.h>
 
 #include "od_port.h"
@@ -31,6 +34,26 @@ static struct {
 } transfer;
 static bool report_refresh;
 static uint8_t image[OD_IMAGE_BYTES];
+static uint8_t panel_frame[OD_PANEL_BYTES];
+static bool image_valid;
+static uint32_t img_saved_crc;     /* 本会话最近一次成功写入图片的 CRC（0 = 还没写过） */
+
+/* The host sends 122 px rows packed continuously (30.5 bytes/row); the
+ * controller consumes 32-byte rows, so expand each row into the panel layout. */
+static void repack_panel_frame(void)
+{
+    memset(panel_frame, 0x55, OD_PANEL_BYTES);
+    for (unsigned row = 0; row < OD_HEIGHT; ++row) {
+        for (unsigned col = 0; col < OD_WIDTH; ++col) {
+            unsigned src = (row * OD_WIDTH + col) * 2u;
+            unsigned dst = (row * OD_STRIDE + col + OD_X_OFFSET) * 2u;
+            uint8_t value = (uint8_t)((image[src >> 3] >> (6 - (src & 7))) & 3u);
+            uint8_t *target = &panel_frame[dst >> 3];
+            unsigned shift = 6 - (dst & 7);
+            *target = (uint8_t)((*target & ~(3u << shift)) | (value << shift));
+        }
+    }
+}
 
 static const struct ConfigPacket {
     struct OuterPacketHeader outer;
@@ -70,8 +93,10 @@ static const struct ConfigPacket {
     .power_header = {2, OD_PKT_POWER},
     .power = {
         .power_mode = OD_POWER_MODE_BATTERY,
+        .battery_capacity_mah = {220, 0, 0},          /* CR2032 典型容量 */
         .battery_sense_pin = OD_PIN_UNUSED,
         .battery_sense_enable_pin = OD_PIN_UNUSED,
+        .capacity_estimator = OD_CAPACITY_EST_LITHIUM_PRIMARY,  /* 锂锰纽扣电池曲线 */
     },
     .display_header = {3, OD_PKT_DISPLAY},
     .display = {
@@ -266,7 +291,10 @@ static void begin_refresh(uint8_t opcode, uint32_t now)
     transfer.mode = TRANSFER_IDLE;
     if (!reply(RESP_ACK, opcode)) return;
     report_refresh = true;
-    od_panel_start(image, now);
+    image_valid = true;
+    od_image_save();
+    repack_panel_frame();
+    od_panel_start(panel_frame, now);
 }
 
 static void pipe_data(const uint8_t *data, size_t len, uint32_t now)
@@ -313,8 +341,8 @@ static void finish(uint8_t opcode, enum TransferMode mode, const uint8_t *payloa
 
 void od_show_boot_banner(const uint8_t address[6], uint32_t now)
 {
-    od_boot_render(image, address);
-    od_panel_start(image, now);
+    od_boot_render(panel_frame, address);
+    od_panel_start(panel_frame, now);
 }
 
 void od_session_reset(void)
@@ -333,6 +361,95 @@ void od_refresh_complete(bool success)
         reply(RESP_ACK, success ? RESP_DIRECT_WRITE_REFRESH_SUCCESS :
                                  RESP_DIRECT_WRITE_REFRESH_TIMEOUT);
     }
+}
+
+/* 图片持久化：写应用区末尾保留的专用扇区，不再塞进 NVDS。
+ *
+ * 以前把 7625 字节写进 NVDS 会把 BLE 地址记录挤掉（设备名每次重启都变），所以
+ * 那段代码被停用过。现在改用应用区后面预留的扇区：
+ *   0x452000..0x454FFF（12 KB，对应 linker.ld 的 312K 与 verify_image.py 的 FLASH_END）
+ * 布局：16 字节头 + OD_IMAGE_BYTES 图像
+ *   u32 magic('ODIM') | u32 length | u32 crc32 | u32 0
+ * 这块地和代码区、boot/CPFT(0x400000..0x404000)、NVDS(0x4F0000) 都不重叠，
+ * 刷机工具的范围也停在 0x452000，不会误擦。
+ */
+#include "om_driver.h"
+
+#define IMG_STORE_ADDR    0x00452000u
+#define IMG_FLASH_BASE    0x00400000u
+#define IMG_MAGIC         0x4D49444Fu          /* "ODIM" */
+#define IMG_HDR_BYTES     16u
+#define IMG_STORE_SECTORS ((IMG_HDR_BYTES + OD_IMAGE_BYTES + 4095u) / 4096u)
+OD_STATIC_ASSERT(IMG_STORE_SECTORS <= 3, "image store must fit the reserved sectors");
+
+static uint32_t img_crc32(const uint8_t *data, size_t len)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+    while (len--) {
+        crc ^= *data++;
+        for (unsigned bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+    }
+    return ~crc;
+}
+
+static bool img_stored_valid(void)
+{
+    const volatile uint32_t *header = (const volatile uint32_t *)IMG_STORE_ADDR;
+    if (header[0] != IMG_MAGIC || header[1] != sizeof(image)) return false;
+    return img_crc32((const uint8_t *)(IMG_STORE_ADDR + IMG_HDR_BYTES), sizeof(image)) == header[2];
+}
+
+void od_image_save(void)
+{
+    const uint32_t offset = IMG_STORE_ADDR - IMG_FLASH_BASE;
+    const uint32_t crc = img_crc32(image, sizeof(image));
+
+    /* 同一张图不重复擦写（省时间也省寿命）。注意不能靠"读 flash 比较"来判断：
+     * 刚编程完立刻用 XIP 读同一片区域可能读到旧数据（flash 读缓冲），
+     * 所以在这里用 RAM 里的 CRC 做缓存。 */
+    if (image_valid && crc == img_saved_crc) return;
+
+    uint32_t record[4] = { IMG_MAGIC, sizeof(image), crc, 0 };
+
+    /* 擦扇区 + 编程期间 CPU 不能从同一片 flash 取指，等状态也在这段里，
+     * 所以先关中断（整段约 100~200ms，BLE 等这次写入结束后继续）。 */
+    __disable_irq();
+    for (unsigned sector = 0; sector < IMG_STORE_SECTORS; ++sector)
+        drv_sf_erase_sector(OM_SF, DRV_SFS_IFLASH, offset + sector * DRV_SF_SECTOR_SIZE);
+    drv_sf_write(OM_SF, DRV_SFS_IFLASH, offset, record, sizeof(record));
+    drv_sf_write(OM_SF, DRV_SFS_IFLASH, offset + IMG_HDR_BYTES, image, sizeof(image));
+    __enable_irq();
+
+    img_saved_crc = crc;
+}
+
+bool od_image_load(void)
+{
+    if (!img_stored_valid()) return false;
+    const uint8_t *stored = (const uint8_t *)(IMG_STORE_ADDR + IMG_HDR_BYTES);
+    /* 全 0x55 的空白页当作“没存过”：首次开机仍显示二维码启动页，
+     * 也避免调试写入留下的空白页被当成用户照片。 */
+    bool blank = true;
+    for (size_t i = 0; i < sizeof(image); ++i)
+        if (stored[i] != 0x55u) { blank = false; break; }
+    if (blank) return false;
+    memcpy(image, stored, sizeof(image));
+    image_valid = true;
+    img_saved_crc = ((const volatile uint32_t *)IMG_STORE_ADDR)[2];
+    return true;
+}
+
+bool od_image_available(void)
+{
+    return image_valid;
+}
+
+void od_show_saved_image(uint32_t now)
+{
+    if (!image_valid) return;
+    repack_panel_frame();
+    od_panel_start(panel_frame, now);
 }
 
 void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t now)
@@ -443,6 +560,18 @@ void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t n
         od_nfc_command(payload, len, capacity);
         break;
 #endif
+    case 0x00A0: {   /* vendor: set time, 10-byte CTS layout */
+        if (len == 10) { cal_set_time(payload, now); reply(RESP_ACK, opcode); }
+        else reply(RESP_NACK, opcode);
+        break;
+    }
+    case 0x00A2: {   /* vendor: page mode, 0 = image, 1 = calendar */
+        if (len == 1 && payload[0] <= 2) {
+            cal_set_mode(payload[0], now);
+            reply(RESP_ACK, opcode);
+        } else reply(RESP_NACK, opcode);
+        break;
+    }
     case CMD_PARTIAL_WRITE_START: {
         const uint8_t unsupported[] = {RESP_NACK, (uint8_t)CMD_PARTIAL_WRITE_START,
                                        OD_ERR_PARTIAL_UNSUPPORTED, 0};

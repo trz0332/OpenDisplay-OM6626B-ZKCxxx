@@ -5,7 +5,10 @@ import sys
 from pathlib import Path
 
 FLASH_BASE = 0x404000
-FLASH_END = 0x455000
+# Application slot: 312 KB. The last 12 KB of the old 324 KB slot
+# (0x452000..0x454FFF) are reserved for the firmware's own image store, see
+# IMG_STORE_ADDR in targets/om6626/src/protocol.c.
+FLASH_END = 0x452000
 RAM_BASE = 0x20000000
 RAM_END = 0x20014000
 

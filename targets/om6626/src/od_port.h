@@ -8,9 +8,15 @@
 #include "opendisplay_structs.h"
 
 enum {
-    OD_WIDTH = 152,
-    OD_HEIGHT = 296,
-    OD_IMAGE_BYTES = ((OD_WIDTH + 3) / 4) * OD_HEIGHT,
+    OD_WIDTH = 122,
+    OD_HEIGHT = 250,
+    /* Controller RAM row width is 128 pixels; only the first 122 are visible. */
+    OD_STRIDE = 128,
+    OD_X_OFFSET = 0,
+    /* Frame layout from the host/protocol: width*height/4, rows packed continuously. */
+    OD_IMAGE_BYTES = (OD_WIDTH * OD_HEIGHT + 3) / 4,
+    /* Panel buffer actually streamed to the controller: whole bytes per row. */
+    OD_PANEL_BYTES = (OD_STRIDE / 4) * OD_HEIGHT,
     OD_COMPANY_ID = 0x2446,
     OD_CONFIG_MAX_FRAMES = 15,
     OD_EPD_CS = 22,
@@ -34,7 +40,7 @@ enum {
 
 #define OD_FW_MAJOR 0
 #define OD_FW_MINOR 1
-#define OD_FW_PATCH 8
+#define OD_FW_PATCH 15
 
 #ifndef OD_ENABLE_I2C
 #define OD_ENABLE_I2C 0
@@ -44,7 +50,7 @@ void od_receive(const uint8_t *value, size_t size, uint16_t att_capacity, uint32
 void od_session_reset(void);
 void od_refresh_complete(bool success);
 void od_show_boot_banner(const uint8_t address[6], uint32_t now);
-void od_boot_render(uint8_t frame[OD_IMAGE_BYTES], const uint8_t address[6]);
+void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6]);
 
 /* Implemented by the target or host test harness. */
 bool od_notify(const uint8_t *data, size_t size);

@@ -1,4 +1,4 @@
-.DEFAULT_GOAL := all
+﻿.DEFAULT_GOAL := all
 
 ROOT := ../..
 SDK_ROOT ?= $(CURDIR)/.deps/freeink/sdk
@@ -91,9 +91,9 @@ sdk-check:
 
 $(BUILD_DIR)/linker.ld: Makefile | sdk-check
 	@mkdir -p "$(@D)"
-	@sed -e 's/LENGTH = 1012K/LENGTH = 324K/' -e 's/__STACK_SIZE = 0x800;/__STACK_SIZE = 0x1000;/' \
+	@sed -e 's/LENGTH = 1012K/LENGTH = 312K/' -e 's/__STACK_SIZE = 0x800;/__STACK_SIZE = 0x1000;/' \
 	    "$(ROMLIB)/linker_flash.ld" > "$@"
-	@grep -q 'ORIGIN = 0x00404000, LENGTH = 324K' "$@"
+	@grep -q 'ORIGIN = 0x00404000, LENGTH = 312K' "$@"
 
 $(BUILD_DIR)/src/protocol.o: CPPFLAGS += $(BUILD_SHA_CPPFLAG)
 $(BUILD_DIR)/src/protocol.o: $(BUILD_SHA_INPUTS)
@@ -143,3 +143,4 @@ clean:
 	rm -rf build
 
 -include $(OBJS:.o=.d)
+

@@ -4,7 +4,11 @@
 #define SECTOR_SIZE 4096u
 #define PAGE_SIZE 256u
 #define FIRST_SECTOR 0x4000u
-#define END_SECTOR 0x2e000u
+/* Writable range: 0x404000..0x452000 (312 KB application slot, see the
+ * generated linker.ld and FLASH_END in tools/verify_image.py). 0x452000 and up
+ * holds the firmware's own image store, so the writer must stop there.
+ * FIRST_SECTOR still keeps boot + CPFT (0x400000..0x404000) off limits. */
+#define END_SECTOR 0x52000u
 #define MAILBOX ((volatile struct Mailbox *)0x2000f800u)
 #define DATA ((uint8_t *)0x20010000u)
 

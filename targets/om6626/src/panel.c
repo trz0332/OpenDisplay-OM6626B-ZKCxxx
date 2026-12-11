@@ -1,4 +1,4 @@
-#include "board.h"
+﻿#include "board.h"
 
 enum PanelState {
     PANEL_IDLE, PANEL_RESET_RELEASE, PANEL_RESET_ASSERT, PANEL_RESET_FINISH,
@@ -25,7 +25,7 @@ static const struct PanelCommand {
     {0x06, 7, {0x0f, 0x0a, 0x2f, 0x25, 0x22, 0x2e, 0x21}},
     {0x50, 1, {0x37}},
     {0x60, 2, {0x02, 0x02}},
-    {0x61, 4, {OD_WIDTH >> 8, OD_WIDTH & 0xff, OD_HEIGHT >> 8, OD_HEIGHT & 0xff}},
+    {0x61, 4, {OD_STRIDE >> 8, OD_STRIDE & 0xff, OD_HEIGHT >> 8, OD_HEIGHT & 0xff}},
     {0xe7, 1, {0x1c}},
     {0xe3, 1, {0x22}},
     {0xb4, 1, {0xd0}},
@@ -109,14 +109,14 @@ void od_panel_poll(uint32_t now)
         wait_until(PANEL_WRITE_RAM, now, 0, OD_TICKS(2000u));
         break;
     case PANEL_WRITE_RAM: {
-        uint16_t count = OD_IMAGE_BYTES - written;
+        uint16_t count = OD_PANEL_BYTES - written;
         if (count > 256) count = 256;
         if (!board_epd_send(true, frame + written, count)) {
             complete(false);
             break;
         }
         written += count;
-        if (written == OD_IMAGE_BYTES) {
+        if (written == OD_PANEL_BYTES) {
             if (!command(0x04, NULL, 0)) {
                 complete(false);
                 break;

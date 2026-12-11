@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+﻿/* SPDX-License-Identifier: GPL-3.0-only */
 #include "od_port.h"
 #include "boot_font.h"
 #include "boot_logo.h"
@@ -21,7 +21,7 @@ static void fill(uint8_t *frame, unsigned x, unsigned y, unsigned width, unsigne
     /* The banner is landscape, while the controller RAM is portrait. */
     for (unsigned ly = y; ly < y + height; ++ly) {
         for (unsigned lx = x; lx < x + width; ++lx) {
-            unsigned pixel = (OD_HEIGHT - 1u - lx) * OD_WIDTH + ly;
+            unsigned pixel = (OD_HEIGHT - 1u - lx) * OD_STRIDE + ly + OD_X_OFFSET;
             unsigned shift = 6u - (pixel % 4u) * 2u;
             frame[pixel / 4u] = (uint8_t)((frame[pixel / 4u] & ~(3u << shift)) | (ink << shift));
         }
@@ -43,7 +43,7 @@ static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, co
     }
 }
 
-static void draw_logo(uint8_t *frame)
+static void __attribute__((unused)) draw_logo(uint8_t *frame)
 {
     const unsigned left = OD_HEIGHT - BOOT_LOGO_WIDTH - 7;
     for (unsigned y = 0; y < BOOT_LOGO_HEIGHT; ++y) {
@@ -54,7 +54,7 @@ static void draw_logo(uint8_t *frame)
     }
 }
 
-static void draw_qr(uint8_t *frame, const uint8_t address[6])
+static void draw_qr(uint8_t *frame, const uint8_t address[6], unsigned x0, unsigned y0)
 {
     static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     /* Firmware_Unified's normal boot link. This port has no legacy tag type or key. */
@@ -82,13 +82,13 @@ static void draw_qr(uint8_t *frame, const uint8_t address[6])
     for (unsigned y = 0; y < qr.size; ++y) {
         for (unsigned x = 0; x < qr.size; ++x) {
             if (qrcode_getModule(&qr, x, y))
-                fill(frame, 204 + QR_QUIET + x * QR_SCALE, 43 + QR_QUIET + y * QR_SCALE,
+                fill(frame, x0 + QR_QUIET + x * QR_SCALE, y0 + QR_QUIET + y * QR_SCALE,
                      QR_SCALE, QR_SCALE, INK_BLACK);
         }
     }
 }
 
-void od_boot_render(uint8_t frame[OD_IMAGE_BYTES], const uint8_t address[6])
+void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
 {
     static const char hex[] = "0123456789ABCDEF";
     char identity[] = "ID: OD000000";
@@ -98,23 +98,19 @@ void od_boot_render(uint8_t frame[OD_IMAGE_BYTES], const uint8_t address[6])
         identity[7 + i * 2] = hex[byte & 15];
     }
 
-    memset(frame, 0x55, OD_IMAGE_BYTES);
-    draw_text(frame, 8, 5, 1, "ZKONG ESL");
-    draw_text(frame, 8, 18, 2, "OpenDisplay ZKC26B");
-    draw_logo(frame);
-    fill(frame, 0, 38, OD_HEIGHT, 1, INK_BLACK);
-    draw_text(frame, 8, 50, 1, "URL: OpenDisplay.org");
-    draw_text(frame, 8, 63, 2, identity);
-    draw_text(frame, 8, 83, 1, "FW:  OD ver " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
-    draw_text(frame, 8, 103, 1, "KEY1: not set");
-    draw_text(frame, 8, 114, 1, "KEY2: not set");
-    draw_qr(frame, address);
-    fill(frame, 0, 126, OD_HEIGHT, 1, INK_BLACK);
-    draw_text(frame, 36, 129, 1, "BWRY");
-    draw_text(frame, 111, 129, 1, "Full refresh");
-    draw_text(frame, 223, 129, 1, "152x296");
-    fill(frame, 0, 140, OD_HEIGHT, 12, INK_BLACK);
-    fill(frame, 75, 141, 72, 10, INK_WHITE);
-    fill(frame, 149, 141, 72, 10, INK_RED);
-    fill(frame, 223, 141, 72, 10, INK_YELLOW);
+    memset(frame, 0x55, OD_PANEL_BYTES);
+    draw_text(frame, 6, 4, 1, "ZKONG ESL");
+    draw_text(frame, 6, 14, 2, "OD ZKC21B");
+    fill(frame, 0, 30, OD_HEIGHT, 1, INK_BLACK);
+    draw_text(frame, 6, 36, 1, "URL: OpenDisplay.org");
+    draw_text(frame, 6, 48, 2, identity);
+    draw_text(frame, 6, 64, 1, "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
+    draw_text(frame, 6, 76, 1, "122x250 BWRY");
+    draw_qr(frame, address, 168, 32);
+    static const uint8_t inks[4] = {INK_BLACK, INK_WHITE, INK_YELLOW, INK_RED};
+    const unsigned band = OD_HEIGHT / 4u;
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned width = (i == 3u) ? OD_HEIGHT - 3u * band : band;
+        fill(frame, i * band, 108, width, 10, inks[i]);
+    }
 }
