@@ -43,8 +43,8 @@ ZKONG 的价签型号按 `ZKC` + 三组信息拼成，例如 **ZKC21BE4**：
 | 图片掉电保存 | **有**（`0x452000`，12 KB） | **无**（30 KB 放不下，见 §5） |
 | BLE 名称 | `OD` + 6 位地址 | `OD-42BNE4-` + 6 位地址 |
 | 固件版本 | 0.1.18 | 0.1.1 |
-| 工程目录 | `targets/om6626` | `targets/om6626_42` |
-| 细节文档 | [targets/om6626/README.md](targets/om6626/README.md) | [targets/om6626_42/README.md](targets/om6626_42/README.md) |
+| 工程目录 | 同一个 `targets/om6626`，编译时用 `--board` 选：`21` / `42` | ⬅ 同上 |
+| 细节文档 | [targets/om6626/README.md](targets/om6626/README.md)（两块板都在这一份里） | ⬅ 同上 |
 
 两块板**都不做深睡**（2026-12-12 起）：主循环常开，靠广播间隔省电。原因见 §6。
 
@@ -75,15 +75,32 @@ SDK 不随仓库提交（`.deps/` 已忽略），首次构建按脚本自动拉�
 
 Windows 上不依赖 make/sh：
 
+两块板共用一套源码，**编译参数选板子**：
+
 ```bat
 cd .toolchain
-python build_win.py --port om6626    --i2c 0     rem 2.13"，无 NFC
-python build_win.py --port om6626    --i2c 1     rem 2.13"，带 NFC
-python build_win.py --port om6626_42 --i2c 0     rem 4.2"
+python build_win.py --board 21 --i2c 0     rem 2.13" ZKC21B-NE4，无 NFC
+python build_win.py --board 21 --i2c 1     rem 2.13"，带 NFC
+python build_win.py --board 42 --i2c 0     rem 4.2"  ZKC42B-NE4
+python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%，很紧）
 ```
 
-产物在 `targets/<板>/build/i2c<N>/`：
+`--board 42` 会加 `-DOD_BOARD_42=1` 并换成板级源文件（`panel_42.c` / `boot_42.c` / `cal_42.c`）。
+
+产物在 `targets/om6626/build/board<21|42>/i2c<N>/`：
 `opendisplay-zkc21b-nae4.bin / .hex / .elf / .map`、`ram-flash.bin`、`SHA256SUMS`。
+
+### 源码怎么分
+
+| 文件 | 谁用 | 说明 |
+|---|---|---|
+| `src/main.c` `ble.c` `protocol.c` `board.c` `led.c` `calendar.c` `cal_page.c` | **共用** | 主循环、BLE 协议、传图、板级 IO、日历数据层 |
+| `src/od_board.h` | **共用** | 板级差异集中在这里（几何、名字前缀、颜色交换、掉电保存、版本号） |
+| `src/panel_21.c` / `panel_42.c` | 板级 | 面板初始化序列与刷屏状态机 |
+| `src/boot_21.c` / `boot_42.c` | 板级 | 启动页（含二维码排版） |
+| `src/cal_21.c` / `cal_42.c` | 板级 | 日历页排版（只画，数据由 `cal_page.c` 给） |
+
+改主逻辑 → 只改共用文件，两块板同时生效；改显示/排版 → 只动对应板级文件。
 
 ---
 
@@ -92,8 +109,8 @@ python build_win.py --port om6626_42 --i2c 0     rem 4.2"
 两块板都是 SWD（CMSIS-DAP / Pico debugprobe：`GP2→SWC`、`GP3→SWD`、`GND→GND`）。
 
 ```bat
-D:\Seafile\OM6626B\刷机_42.cmd                        rem 4.2"
-D:\Seafile\OM6626B\flash_clock.cmd <2.13 的镜像目录>   rem 2.13"
+D:\Seafile\OM6626B\刷机_42.cmd      rem 4.2"，默认 targets/om6626/build/board42/i2c0
+D:\Seafile\OM6626B\flash_clock.cmd  rem 2.13"，默认 targets/om6626/build/board21/i2c0
 ```
 
 4.2" 的目标休眠后 SWD 会关闭，脚本用“抢连 + 暂停看门狗 + 分块写入”的方式重试；
@@ -129,8 +146,8 @@ D:\Seafile\OM6626B\flash_clock.cmd <2.13 的镜像目录>   rem 2.13"
 
 ```text
 include/                 OpenDisplay 协议结构体与命令码（两块板共用）
-targets/om6626/          2.13" 移植（ZKC21B-NAE4）
-targets/om6626_42/       4.2" 移植（ZKC42B-NE4）
+targets/om6626/          唯一固件工程（--board 21 / 42 选板）
+  src/                  共用逻辑 + 板级文件（panel_*/boot_*/cal_*）
 tools/                   flash.py / image_bundle.py / openocd 配置
 toolbox/                 网页上位机（单文件）
 .toolchain/              构建与刷机脚本（build_win.py、flash_*.ps1）

@@ -15,6 +15,8 @@ void od_image_save(void);
 #define DIRECT_START_MAX 200u
 #define DIRECT_DATA_MAX 230u
 
+/* 掉电保存开关来自 od_board.h（OD_IMG_STORE_ENABLE）。 */
+
 static const char build_sha[] = OD_BUILD_SHA;
 enum { BUILD_SHA_LEN = sizeof(build_sha) - 1 };
 OD_STATIC_ASSERT(BUILD_SHA_LEN == 12, "Build fingerprint must fit a default GATT MTU");
@@ -34,12 +36,25 @@ static struct {
 } transfer;
 static bool report_refresh;
 static uint8_t image[OD_IMAGE_BYTES];
+/* 2.13" 上 122 像素/行要塞进 128 像素的行宽，需要重排缓冲；
+ * 4.2" 的 400 正好能被 4 整除，image 就是面板格式，省掉 30 KB RAM。 */
+#if !OD_FRAME_IS_IMAGE
 static uint8_t panel_frame[OD_PANEL_BYTES];
+#define PANEL_FRAME panel_frame
+#else
+#define PANEL_FRAME image
+#endif
 static bool image_valid;
+#if OD_IMG_STORE_ENABLE
 static uint32_t img_saved_crc;     /* 本会话最近一次成功写入图片的 CRC（0 = 还没写过） */
+#endif
 
 /* The host sends 122 px rows packed continuously (30.5 bytes/row); the
  * controller consumes 32-byte rows, so expand each row into the panel layout. */
+#if OD_FRAME_IS_IMAGE
+static void repack_panel_frame(void) { }   /* 400 像素/行 = 100 字节，无需重排 */
+
+#else
 static void repack_panel_frame(void)
 {
     memset(panel_frame, 0x55, OD_PANEL_BYTES);
@@ -54,6 +69,28 @@ static void repack_panel_frame(void)
         }
     }
 }
+#endif
+
+static uint8_t od_fix_byte(uint8_t b)
+{
+#if OD_SWAP_RED_YELLOW
+    unsigned p[4];
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned v = (b >> (6u - i * 2u)) & 3u;
+        p[i] = (v == 2u) ? 3u : (v == 3u) ? 2u : v;
+    }
+    return (uint8_t)((p[0] << 6) | (p[1] << 4) | (p[2] << 2) | p[3]);
+#else
+    return b;
+#endif
+}
+
+static void od_fixup_frame(void)
+{
+    if (!OD_SWAP_RED_YELLOW) return;
+    for (unsigned i = 0; i < OD_PANEL_BYTES; ++i) image[i] = od_fix_byte(image[i]);
+}
+
 
 static const struct ConfigPacket {
     struct OuterPacketHeader outer;
@@ -294,7 +331,8 @@ static void begin_refresh(uint8_t opcode, uint32_t now)
     image_valid = true;
     od_image_save();
     repack_panel_frame();
-    od_panel_start(panel_frame, now);
+    od_fixup_frame();
+    od_panel_start(PANEL_FRAME, now);
 }
 
 static void pipe_data(const uint8_t *data, size_t len, uint32_t now)
@@ -341,8 +379,9 @@ static void finish(uint8_t opcode, enum TransferMode mode, const uint8_t *payloa
 
 void od_show_boot_banner(const uint8_t address[6], uint32_t now)
 {
-    od_boot_render(panel_frame, address);
-    od_panel_start(panel_frame, now);
+    od_boot_render(PANEL_FRAME, address);
+    od_fixup_frame();
+    od_panel_start(PANEL_FRAME, now);
 }
 
 void od_session_reset(void)
@@ -380,6 +419,9 @@ void od_refresh_complete(bool success)
 #define IMG_MAGIC         0x4D49444Fu          /* "ODIM" */
 #define IMG_HDR_BYTES     16u
 #define IMG_STORE_SECTORS ((IMG_HDR_BYTES + OD_IMAGE_BYTES + 4095u) / 4096u)
+/* 4.2" 一帧 30,000 字节，塞不进 12 KB 的保留区 -> 本版不做掉电保存。
+ * 注意：OD_IMAGE_BYTES 是 enum，预处理器看不到，不能写成 (IMG_STORE_SECTORS <= 3)。 */
+#if OD_IMG_STORE_ENABLE
 OD_STATIC_ASSERT(IMG_STORE_SECTORS <= 3, "image store must fit the reserved sectors");
 
 static uint32_t img_crc32(const uint8_t *data, size_t len)
@@ -449,8 +491,88 @@ void od_show_saved_image(uint32_t now)
 {
     if (!image_valid) return;
     repack_panel_frame();
-    od_panel_start(panel_frame, now);
+    od_fixup_frame();
+    od_panel_start(PANEL_FRAME, now);
 }
+
+#else  /* 4.2": 30 KB 放不进保留区，本版不做掉电保存 */
+
+bool od_image_load(void) { return false; }
+void od_image_save(void) {}
+void od_show_saved_image(uint32_t now)
+{
+    (void)now;
+    repack_panel_frame();
+    od_fixup_frame();
+    od_panel_start(PANEL_FRAME, now);
+}
+
+#endif /* OD_IMG_STORE_ENABLE */
+
+#if OD_SELFTEST
+/* 自检图案：一次上屏就能看出行宽、原点、镜像、四色映射。
+ * 黑=0 白=1 黄=2 红=3（和 cal_page.c 的 INK_* 一致），2bpp、MSB 在左。 */
+static void st_put(unsigned x, unsigned y, unsigned ink)
+{
+    if (x >= OD_WIDTH || y >= OD_HEIGHT) return;
+    unsigned pixel = y * OD_STRIDE + x;
+    unsigned shift = 6u - (pixel & 3u) * 2u;
+    image[pixel >> 2] = (uint8_t)((image[pixel >> 2] & ~(3u << shift)) | ((ink & 3u) << shift));
+}
+
+static void st_fill(unsigned x, unsigned y, unsigned w, unsigned h, unsigned ink)
+{
+    for (unsigned yy = y; yy < y + h; ++yy)
+        for (unsigned xx = x; xx < x + w; ++xx)
+            st_put(xx, yy, ink);
+}
+
+void od_selftest_pattern(uint32_t now)
+{
+    memset(image, 0x55, sizeof(image));          /* 全白 */
+
+    /* 2px 黑边框 */
+    st_fill(0, 0, OD_WIDTH, 2, 0);
+    st_fill(0, OD_HEIGHT - 2, OD_WIDTH, 2, 0);
+    st_fill(0, 0, 2, OD_HEIGHT, 0);
+    st_fill(OD_WIDTH - 2, 0, 2, OD_HEIGHT, 0);
+
+    /* 四角色块：左上黑、右上红、左下黄、右下黑 —— 一眼看出镜像/旋转 */
+    st_fill(4, 4, 40, 40, 0);
+    st_fill(OD_WIDTH - 44, 4, 40, 40, 3);
+    st_fill(4, OD_HEIGHT - 44, 40, 40, 2);
+    st_fill(OD_WIDTH - 44, OD_HEIGHT - 44, 40, 40, 0);
+
+    /* 中间区域：10px 栅格（1px 线），验证横向/纵向像素密度 */
+    for (unsigned x = 60; x < OD_WIDTH - 60; x += 10) {
+        for (unsigned y = 60; y < OD_HEIGHT - 60; ++y) st_put(x, y, 0);
+    }
+    for (unsigned y = 60; y < OD_HEIGHT - 60; y += 10) {
+        for (unsigned x = 60; x < OD_WIDTH - 60; ++x) st_put(x, y, 0);
+    }
+
+    /* 每 50px 一根 2px 粗线，数格子就知道实际宽高 */
+    for (unsigned x = 50; x < OD_WIDTH; x += 50) st_fill(x, 0, 2, 20, 3);
+    for (unsigned y = 50; y < OD_HEIGHT; y += 50) st_fill(0, y, 20, 2, 2);
+
+    /* 顶部四段色带（黑/黄/红/白），验证 2bpp 通道映射 */
+    unsigned bw = OD_WIDTH / 4;
+    st_fill(0, 25, bw, 25, 0);
+    st_fill(bw, 25, bw, 25, 2);
+    st_fill(bw * 2, 25, bw, 25, 3);
+    st_fill(bw * 3, 25, bw, 25, 1);
+
+    /* 一条 45° 对角线：行宽/步长错了会明显扭 */
+    for (unsigned i = 0; i < OD_HEIGHT; ++i) {
+        unsigned x = (i * OD_WIDTH) / OD_HEIGHT;
+        st_put(x, i, 0);
+        st_put(x + 1 < OD_WIDTH ? x + 1 : x, i, 0);
+    }
+
+    od_fixup_frame();
+    od_panel_start(PANEL_FRAME, now);
+}
+#endif /* OD_SELFTEST */
 
 void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t now)
 {

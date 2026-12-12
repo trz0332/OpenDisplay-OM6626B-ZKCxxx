@@ -6,13 +6,10 @@
 #include <stdint.h>
 
 #include "opendisplay_structs.h"
+#include "od_board.h"
 
+/* 几何与板级特性由 od_board.h 提供（-DOD_BOARD_42 选 4.2 寸）。 */
 enum {
-    OD_WIDTH = 122,
-    OD_HEIGHT = 250,
-    /* Controller RAM row width is 128 pixels; only the first 122 are visible. */
-    OD_STRIDE = 128,
-    OD_X_OFFSET = 0,
     /* Frame layout from the host/protocol: width*height/4, rows packed continuously. */
     OD_IMAGE_BYTES = (OD_WIDTH * OD_HEIGHT + 3) / 4,
     /* Panel buffer actually streamed to the controller: whole bytes per row. */
@@ -40,7 +37,7 @@ enum {
 
 #define OD_FW_MAJOR 0
 #define OD_FW_MINOR 1
-#define OD_FW_PATCH 18
+/* OD_FW_PATCH 由 od_board.h 按板子给 */
 
 #ifndef OD_ENABLE_I2C
 #define OD_ENABLE_I2C 0
@@ -51,6 +48,14 @@ void od_session_reset(void);
 void od_refresh_complete(bool success);
 void od_show_boot_banner(const uint8_t address[6], uint32_t now);
 void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6]);
+
+/* 1 = 开机画自检图案（调面板用）。4.2" 有实现，2.13" 没有。 */
+#ifndef OD_SELFTEST
+#define OD_SELFTEST 0
+#endif
+#if OD_SELFTEST
+void od_selftest_pattern(uint32_t now);
+#endif
 
 /* Implemented by the target or host test harness. */
 bool od_notify(const uint8_t *data, size_t size);

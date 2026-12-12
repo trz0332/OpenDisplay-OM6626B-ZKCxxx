@@ -1,66 +1,79 @@
-# ZKC21B-NAE4（2.13" 122×250 四色）移植说明
+# 固件工程（ZKC21B-NE4 与 ZKC42B-NE4 共用）
 
-> 目标板：ZKONG **ZKC21B-NAE4** ESL（PCB 丝印 `ZK_EL_OM26V/26SM/26SF_V1.3`）
-> 硬件：OM6626B（1 MB SFlash / 80 KB SRAM）+ 122×250 四色墨水屏（JD79661 兼容）+ RGB LED + NTAG（NFC 旁路）
-> 工程目录：`targets/om6626`（4.2" 的工程见 `targets/om6626_42`）
-> 状态：屏幕驱动、BLE 传图、日历页、图片掉电保存都已在真机跑通
+> 一套源码，两块板。**主逻辑只有一份**，显示/启动页/日历排版各板一份，编译时用 `--board` 选。
+>
+> | 板子 | 参数 | 面板 |
+> |---|---|---|
+> | ZKC21B-NAE4 | `--board 21` | 122×250 四色（行宽 128，需重打包） |
+> | ZKC42B-NE4 | `--board 42` | 400×300 四色（行宽 400，无需重打包） |
 
-## 1. 关键参数
+## 1. 源码结构
 
-| 参数 | 值 | 说明 |
-|---|---|---|
-| 可见分辨率 | **122 × 250** | 面板实际显示区 |
-| 控制器 RAM 行宽 | **128 像素（32 字节）** | `0x61` 必须发 128，否则数据错位 |
-| 主机帧格式 | **7,625 字节** = 122×250÷4 | 上位机按连续 2bpp 发送 |
-| 面板缓冲 | **8,000 字节** = 32×250 | 每行补齐到 32 字节后再送屏 |
-| 颜色 | 黑 / 白 / 黄 / 红，2 bpp | `2=黄 3=红`，与协议一致 |
-| BLE 名称 | `OD` + 6 位地址（如 `ODD5D040`） | |
-| 固件版本 | 0.1.18 | |
+| 文件 | 作用 |
+|---|---|
+| `src/od_board.h` | **板级差异总开关**：几何、BLE 名字前缀、颜色交换、掉电保存、版本号 |
+| `src/main.c` | 主循环（不睡眠）：`evt_schedule / od_panel_poll / cal_tick / od_ble_poll` |
+| `src/ble.c` | 广播、GATT、OpenDisplay 命令分发、MSD |
+| `src/protocol.c` | 传图流水线：START/DATA/END、CRC、重打包、送屏、掉电保存 |
+| `src/board.c` | 引脚、SPI/I²C、面板 GPIO、SWD 复用保护 |
+| `src/led.c` / `src/calendar.c` / `src/cjk_cal.h` | RGB 灯、农历换算、字库 |
+| `src/cal_page.c` | 日历数据层：对时、日期推进、零点定时、`struct cal_view` |
+| **`src/panel_21.c` / `panel_42.c`** | 面板初始化序列 + 刷屏状态机 |
+| **`src/boot_21.c` / `boot_42.c`** | 启动页排版（含二维码） |
+| **`src/cal_21.c` / `cal_42.c`** | 日历页排版（只画，数据来自 `cal_page.c`） |
 
-### 踩过的三个坑
+改主逻辑 → 只动共用文件，两块板同时生效。改显示 → 只动对应板级文件。
 
-1. **122 不能被 4 整除**：主机 30.5 字节/行，控制器按 32 字节/行取数 → 每行错位，越错越斜；
-2. **只改数据步长不够**：`0x61` 也必须报 128（控制器 RAM 宽），否则它仍按 122 解析；
-3. **必须重打包**：主机发的是连续 7,625 字节，刷屏前逐像素展开成 8,000 字节面板格式（`repack_panel_frame()`）。
-
-## 2. flash 布局
-
-| 区域 | 地址 | 说明 |
-|---|---|---|
-| boot + CPFT | `0x400000–0x403FFF` | 出厂区，**不写不擦** |
-| 应用 | `0x404000–0x451FFF` | 312 KB |
-| 图片存储 | `0x452000–0x454FFF` | 12 KB，magic + length + crc32 + 7,625 B |
-| 板型描述 | `0x4A7000` | `ZKC21B-NAE4` |
-| NVDS | `0x4F0000` | BLE 地址等 |
-
-## 3. 启动页与 NFC
-
-- 启动页二维码指向 `https://tmall.52hengshan.com:10996/tag?n=ODxxxxxx`（QR v4 / ECC-M，2 倍放大）；
-- NFC（仅 `i2c1` 变体）：开机把同一个 URL 写进 NTAG 的 NDEF URI 记录，
-  实现见 `src/nfc.c` 的 `od_nfc_program()` / `write_ndef()`；
-- NFC 的 I²C 与 SWD 复用 GPIO0/1，**有调试器时固件主动跳过 I²C**（保 SWD），
-  所以测 NFC 要拔掉探针再冷启动。
-
-## 4. 日历页
-
-竖版 250×122 布局：左侧月份网格 + 右侧四段（年 / 月日 / 农历 / 周号），
-零点自动重绘（`cal_arm` 一次最多睡 17 小时，一天醒 1–2 次）。
-时间来自上位机 `0x00A0` 对时，`time_valid` 只在 RAM，掉电需重新对时。
-
-## 5. 构建与刷机
+## 2. 构建
 
 ```bat
 cd .toolchain
-python build_win.py --port om6626 --i2c 0     rem 无 NFC（当前在用）
-python build_win.py --port om6626 --i2c 1     rem 带 NFC
+python build_win.py --board 21 --i2c 0     rem 2.13"，无 NFC
+python build_win.py --board 21 --i2c 1     rem 2.13"，带 NFC
+python build_win.py --board 42 --i2c 0     rem 4.2"
+python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%）
 ```
+
+产物：`build/board<21|42>/i2c<N>/opendisplay-zkc21b-nae4.bin`（+ `.hex/.elf/.map`、`ram-flash.bin`、`SHA256SUMS`）。
+
+`--board 42` 会加 `-DOD_BOARD_42=1`，并换成 `panel_42.c / boot_42.c / cal_42.c`。
+
+## 3. 两块板的差异（都在 `od_board.h`）
+
+| 宏 | 2.13" | 4.2" |
+|---|---|---|
+| `OD_WIDTH/HEIGHT/STRIDE` | 122 / 250 / **128** | 400 / 300 / 400 |
+| `OD_FRAME_IS_IMAGE` | 0（需要 8,000 B 面板缓冲） | 1（直接用 30,000 B 帧） |
+| `OD_BLE_NAME_PREFIX` | `"OD"` | `"OD-42BNE4-"` |
+| `OD_SWAP_RED_YELLOW` | 0 | 0（若换玻璃后红黄反了就改 1） |
+| `OD_IMG_STORE_ENABLE` | 1（`0x452000`，12 KB） | 0（30 KB 放不下） |
+| `OD_FW_PATCH` | 18 | 1 |
+
+### 2.13" 的三个坑
+
+1. **122 不能被 4 整除**：主机 30.5 B/行，控制器按 32 B/行取数 → 每行错位，越错越斜；
+2. **`0x61` 也必须报 128**（控制器 RAM 宽），否则它仍按 122 解析；
+3. **必须重打包**：把 7,625 B 主机帧展开成 8,000 B 面板格式。
+
+### 4.2" 的两个坑
+
+1. **扫描方向反 180°**：初始化表用 `0x11 = 0x00`（X/Y 都反向），软件不旋转，
+   这样启动页二维码不会倒；
+2. **颜色码与 2.13" 不同**：目前与协议一致（2=黄 3=红），不需要交换。
+
+## 4. 刷机
 
 ```bat
-D:\Seafile\OM6626B\flash_clock.cmd "D:\Seafile\OM6626B\OpenDisplay-OM6626B\targets\om6626\build\i2c0"
+D:\Seafile\OM6626B\刷机_42.cmd      rem 4.2"，默认 board42/i2c0
+D:\Seafile\OM6626B\flash_clock.cmd  rem 2.13"，默认 board21/i2c0
 ```
 
-## 6. 已知限制
+两块板都走 SWD（Pico debugprobe：`GP2→SWC`、`GP3→SWD`、`GND→GND`）。
+目标休眠后 SWD 会关闭，脚本用“抢连 + 暂停看门狗 + 分块写入 + 逐扇区校验”重试。
 
-- **不做深睡**（2026-12-12 起）：主循环常开，空闲约 2–3 mA，靠广播间隔省电；
-- 32k 走内部 RC（±500 ppm，约每天漂 40 秒），日历零点会有几十秒偏差；
-- NFC 只在 `i2c1` 变体启用，且与 SWD 互斥。
+## 5. 已知限制
+
+- **不做深睡**：主循环常开，空闲约 2–3 mA；省电要先恢复 retention sleep；
+- 4.2" **不做图片掉电保存**，RAM 余量 3%；
+- 日历时间不持久（`time_valid` 在 RAM），需上位机 `0x00A0` 对时；32k 走 RC，日漂约 40 秒；
+- NFC 只在 `i2c1` 变体启用，与 SWD 复用 GPIO0/1，有调试器时固件主动跳过 I²C。

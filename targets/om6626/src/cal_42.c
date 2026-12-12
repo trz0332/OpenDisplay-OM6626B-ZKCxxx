@@ -1,29 +1,20 @@
-/* Calendar page for the ZKC21B port firmware: month grid + lunar + week number.
- * Rendering coordinates are screen coordinates (x 0..249, y 0..121); the panel
- * buffer uses the same row/col mapping as boot.c.
- *
- * The battery/VCC readout was removed on request: the ADC data on this board
- * never produced a trustworthy absolute voltage, so the page no longer samples
- * it and the right column no longer has a voltage line. */
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* ZKC42B-NE4 的日历页排版（由 cal_page.c 调用，只负责画）。 */
 #include <string.h>
 
 #include "od_port.h"
 #include "cal_page.h"
+#include "cal_layout.h"
 #include "calendar.h"
 #include "cjk_cal.h"
 #include "boot_font.h"
-#include "evt_timer.h"
 
-enum { INK_BLACK = 0, INK_WHITE = 1, INK_YELLOW = 2, INK_RED = 3 };
+enum { INK_BLACK = CAL_INK_BLACK, INK_WHITE = CAL_INK_WHITE, INK_YELLOW = CAL_INK_YELLOW, INK_RED = CAL_INK_RED };
 
-/* 4.2" 是 400x300 横屏，绘制坐标就是面板坐标（旋转由 0x11 负责）。 */
+/* 可见页尺寸（= 面板尺寸，旋转由面板/0x11 或坐标映射处理） */
 enum { PAGE_W = OD_WIDTH, PAGE_H = OD_HEIGHT };
 
 static uint8_t frame[OD_PANEL_BYTES];
-static uint8_t mode;
-static bool time_valid;
-static uint32_t base_epoch, base_tick;
-static int32_t last_day = -1;
 
 static void fill(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t ink)
 {
@@ -103,108 +94,14 @@ static void draw_cjk_sz(uint32_t cp, unsigned x, unsigned y, unsigned size)
     }
 }
 
-/* 农历“日”转字形：初一..初十 / 十一..十九 / 二十 / 廿一..廿九 / 三十 */
-static unsigned lunar_day_glyphs(int ld, uint32_t *cps)
-{
-    static const uint32_t dig[11] = {0,0x4E00,0x4E8C,0x4E09,0x56DB,0x4E94,0x516D,0x4E03,0x516B,0x4E5D,0x5341};
-    unsigned n = 0;
-    if (ld <= 0) return 0;
-    if (ld <= 10) { cps[n++] = 0x521D; cps[n++] = dig[ld]; }
-    else if (ld < 20) { cps[n++] = 0x5341; cps[n++] = dig[ld - 10]; }
-    else if (ld == 20) { cps[n++] = 0x4E8C; cps[n++] = 0x5341; }
-    else if (ld < 30) { cps[n++] = 0x5EFF; cps[n++] = dig[ld - 20]; }
-    else { cps[n++] = 0x4E09; cps[n++] = 0x5341; }
-    return n;
-}
-
-static int32_t days_from_civil(int y, unsigned m, unsigned d)
-{
-    y -= m <= 2;
-    const int era = (y >= 0 ? y : y - 399) / 400;
-    const unsigned yoe = (unsigned)(y - era * 400);
-    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return era * 146097 + (int)doe - 719468;
-}
-
-static void civil_from_days(int32_t z, int *y, unsigned *m, unsigned *d)
-{
-    z += 719468;
-    const int era = (z >= 0 ? z : z - 146096) / 146097;
-    const unsigned doe = (unsigned)(z - era * 146097);
-    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    const unsigned mp = (5 * doy + 2) / 153;
-    *d = doy - (153 * mp + 2) / 5 + 1;
-    *m = mp + (mp < 10 ? 3 : -9);
-    *y = (int)yoe + era * 400 + (*m <= 2);
-}
-
-static int iso_week(int32_t days)
-{
-    /* day 0 = 1970-01-01 (Thursday). Monday-based weekday: 0=Mon. */
-    int wd = (int)(((days + 3) % 7 + 7) % 7);
-    int32_t thursday = days + (3 - wd);          /* Thursday of this ISO week */
-    int y; unsigned m, d;
-    civil_from_days(thursday, &y, &m, &d);
-    int32_t jan1 = days_from_civil(y, 1, 1);
-    return (int)((thursday - jan1) / 7) + 1;
-}
-
-uint32_t cal_epoch(uint32_t now)
-{
-    if (!time_valid) return 0;
-    return base_epoch + (now - base_tick) / 32768u;
-}
-
-bool cal_has_time(void) { return time_valid; }
-
-static evt_timer_t cal_timer;
-static bool cal_wake;
-
-static void cal_timer_cb(evt_timer_t *timer, void *param)
-{
-    (void)timer;
-    (void)param;
-    cal_wake = true;
-}
-
-/* 一次定时最长能睡多久：PMU 定时器 32 位 @32768 Hz，evt_timer 的上限是
- * 2^31-1 tick（约 18.2 小时），这里留余量用 17 小时。
- * 原来固定按 1 小时分段，导致每天要醒 24 次；改成 17 小时一段后
- * 每天只需 1~2 次，而且最后一步仍然精确落在零点。 */
-#define CAL_MAX_STEP_S   61200u
-
-static void cal_arm(uint32_t now)
-{
-    if (!time_valid) return;
-    uint32_t sod = cal_epoch(now) % 86400u;
-    uint32_t left = (sod < 60u) ? 86400u : (86400u - sod);   /* seconds to next midnight */
-    uint32_t step = left > CAL_MAX_STEP_S ? CAL_MAX_STEP_S : left;
-    evt_timer_set(&cal_timer, step * 1000u, EVT_TIMER_ONE_SHOT, cal_timer_cb, 0);
-}
-
-void cal_set_time(const uint8_t *d, uint32_t now)
-{
-    unsigned year = (unsigned)d[0] | ((unsigned)d[1] << 8);
-    unsigned month = d[2], day = d[3], hh = d[4], mm = d[5], ss = d[6];
-    if (month < 1 || month > 12 || day < 1 || day > 31 || hh > 23 || mm > 59 || ss > 59) return;
-    base_epoch = (uint32_t)days_from_civil((int)year, month, day) * 86400u + hh * 3600u + mm * 60u + ss;
-    base_tick = now;
-    time_valid = true;
-    last_day = -1;
-    cal_arm(now);
-}
-
-void cal_render(uint32_t now)
+void cal_layout_draw(const struct cal_view *view, uint32_t now)
 {
     memset(frame, 0x55, OD_PANEL_BYTES);
 
-    uint32_t epoch = cal_epoch(now);
-    int32_t days = (int32_t)(epoch / 86400u);
-    int year;
-    unsigned month, mday;
-    civil_from_days(days, &year, &month, &mday);
+    const int year = view->year;
+    const unsigned month = view->month;
+    const unsigned mday = view->mday;
+    const int32_t days = view->days;
 
     /* 400x300 版面：
      *   顶部 0..34    星期表头（7 列，每列 56 px）
@@ -232,7 +129,7 @@ void cal_render(uint32_t now)
     /* 月份格 */
     int32_t first = days - (int32_t)mday + 1;
     int32_t first_wd = (first % 7 + 7 + 4) % 7;
-    int32_t mdays = days_from_civil(year + (month == 12), month == 12 ? 1 : month + 1, 1) - first;
+    int32_t mdays = (int32_t)view->month_days;
     for (int32_t d = 1; d <= mdays; ++d) {
         int32_t cell = first_wd + d - 1;
         unsigned col = (unsigned)(cell % 7), row = (unsigned)(cell / 7);
@@ -252,7 +149,7 @@ void cal_render(uint32_t now)
             if (cal_lunar(year, (int)month, (int)d, &ly2, &lm2, &ld2, &leap2)) {
                 const unsigned LN = 12;              /* 农历字号：16 -> 12 */
                 uint32_t cps[3];
-                unsigned n = lunar_day_glyphs(ld2, cps);
+                unsigned n = cal_lunar_day_glyphs(ld2, cps);
                 unsigned lw = n * LN;
                 unsigned lx = x + (CELL_W - lw) / 2u;
                 for (unsigned k = 0; k < n; ++k, lx += LN)
@@ -315,7 +212,7 @@ void cal_render(uint32_t now)
             cps[n++] = mon_cp[lm];
             cps[n++] = 0x6708;
             uint32_t dg[3];
-            unsigned dn2 = lunar_day_glyphs(ld, dg);
+            unsigned dn2 = cal_lunar_day_glyphs(ld, dg);
             for (unsigned k = 0; k < dn2; ++k) cps[n++] = dg[k];
             unsigned w = n * 16u;
             unsigned bx = 2u * seg + (seg - w) / 2u;
@@ -325,7 +222,7 @@ void cal_render(uint32_t now)
 
     /* 段 4：49周 */
     {
-        int week = iso_week(days);
+        int week = view->week;
         if (week < 1) week = 1;
         char wk[3];
         unsigned n = week >= 10 ? 2u : 1u;
@@ -338,12 +235,12 @@ void cal_render(uint32_t now)
         draw_cjk(0x5468, bx + n * 12u + 2u, 264);            /* 周 */
     }
 
-    last_day = days;
     od_panel_start(frame, now);
 }
 
 
-static void cal_render_ruler(uint32_t now)
+
+void cal_layout_ruler(uint32_t now)
 {
     memset(frame, 0x55, OD_PANEL_BYTES);
     /* border */
@@ -366,23 +263,3 @@ static void cal_render_ruler(uint32_t now)
     od_panel_start(frame, now);
 }
 
-void cal_set_mode(uint8_t m, uint32_t now)
-{
-    mode = m;
-    if (mode == 1) { cal_render(now); cal_arm(now); }
-    else if (mode == 0) { extern void od_show_saved_image(uint32_t); od_show_saved_image(now); }
-    else if (mode == 2) cal_render_ruler(now);
-}
-
-bool cal_is_calendar(void) { return mode == 1; }
-
-void cal_tick(uint32_t now)
-{
-    if (!cal_wake) return;
-    cal_wake = false;
-    if (mode != 1 || !time_valid) return;
-    if (od_panel_busy()) { cal_arm(now); return; }
-    int32_t day = (int32_t)(cal_epoch(now) / 86400u);
-    if (day != last_day) cal_render(now);
-    cal_arm(now);          /* next wake: still to midnight, or +24h after it */
-}

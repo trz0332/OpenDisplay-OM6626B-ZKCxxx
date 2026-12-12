@@ -51,7 +51,14 @@ static uint8_t advertisement[] = {
     17, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   /* MSD，运行期填充 */
     3, 0x03, OD_COMPANY_ID & 0xff, OD_COMPANY_ID >> 8,
 };
-static uint8_t scan_response[] = {9, 0x09, 'O', 'D', '0', '0', '0', '0', '0', '0'};
+/* 设备名 = OD_BLE_NAME_PREFIX + 6 位地址。
+ *   2.13"： "OD"        + 6 位  ->  ODD5D040
+ *   4.2" ： "OD-42BNE4-" + 6 位  ->  OD-42BNE4-D5D040
+ * 长度字节 = 1(type) + 名字长度。 */
+#define OD_NAME_CHARS ((int)(sizeof(OD_BLE_NAME_TEMPLATE) - 1))
+static const char OD_BLE_NAME_TEMPLATE[] = OD_BLE_NAME_PREFIX "000000";
+static uint8_t scan_response[2 + sizeof(OD_BLE_NAME_TEMPLATE) - 1];
+enum { OD_NAME_HEX_OFFSET = 2 + (int)(sizeof(OD_BLE_NAME_TEMPLATE) - 1) - 6 };
 
 static uint8_t local_address[6];
 static ob_data_t adv_data = {advertisement, sizeof(advertisement)};
@@ -234,10 +241,14 @@ bool od_ble_init(const uint8_t address[6])
 {
     memcpy(local_address, address, sizeof(local_address));
     static const char hex[] = "0123456789ABCDEF";
+    /* 广播名：长度 + 0x09(Complete Local Name) + 名字 */
+    memcpy(scan_response + 2, OD_BLE_NAME_TEMPLATE, (size_t)OD_NAME_CHARS);
+    scan_response[0] = (uint8_t)(OD_NAME_CHARS + 1);
+    scan_response[1] = 0x09;
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];
-        scan_response[4 + i * 2] = (uint8_t)hex[byte >> 4];
-        scan_response[5 + i * 2] = (uint8_t)hex[byte & 15];
+        scan_response[OD_NAME_HEX_OFFSET + i * 2] = (uint8_t)hex[byte >> 4];
+        scan_response[OD_NAME_HEX_OFFSET + i * 2 + 1] = (uint8_t)hex[byte & 15];
     }
     if (ob_gatts_add_service(&service, &first_handle) != OB_ERROR_NO_ERR ||
         ob_event_callback_reg(on_event) != OB_ERROR_NO_ERR) return false;

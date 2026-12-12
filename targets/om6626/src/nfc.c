@@ -293,7 +293,7 @@ char od_nfc_url[96];
 void od_nfc_program(const uint8_t address[6])
 {
     static const char hex[] = "0123456789ABCDEF";
-    const char *base = OD_NFC_URI_BASE "?n=OD";
+    const char *base = OD_NFC_URI_BASE "?n=" OD_BLE_NAME_PREFIX;
     unsigned n = 0;
 
     od_nfc_ok = 0;

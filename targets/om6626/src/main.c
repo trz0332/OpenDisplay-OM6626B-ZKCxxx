@@ -91,9 +91,14 @@ int main(void)
      * 网页就能只列这一台设备。面板空闲时做，失败也不影响开机。 */
     od_nfc_program(address);
 #endif
+#if OD_SELFTEST
+    /* 自检：只画图案上屏，验证面板几何。 */
+    od_selftest_pattern(board_now());
+#else
     /* 开机有存图就直接显示上次上传的图，没有才画二维码启动页。 */
     if (od_image_load()) od_show_saved_image(board_now());
     else od_show_boot_banner(address, board_now());
+#endif
 
     while (1) {
         evt_schedule();
