@@ -329,6 +329,9 @@ static void begin_refresh(uint8_t opcode, uint32_t now)
     if (!reply(RESP_ACK, opcode)) return;
     report_refresh = true;
     image_valid = true;
+    /* 传完图，屏幕就是图片页：把页面模式拨回 0，否则从日历切过来的上传在零点
+     * 会被 cal_tick 的日历重绘盖掉（上位机不一定补发 0x00A2 0）。 */
+    cal_note_image_page();
     od_image_save();
     repack_panel_frame();
     od_fixup_frame();

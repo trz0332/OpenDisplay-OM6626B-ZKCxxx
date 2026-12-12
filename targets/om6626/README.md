@@ -47,7 +47,7 @@ python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%）
 | `OD_BLE_NAME_PREFIX` | `"OD-21BNE4-"` | `"OD-42BNE4-"` |
 | `OD_SWAP_RED_YELLOW` | 0 | 0（若换玻璃后红黄反了就改 1） |
 | `OD_IMG_STORE_ENABLE` | 1（`0x452000`，12 KB） | 0（30 KB 放不下） |
-| `OD_FW_PATCH` | 18 | 1 |
+| `OD_FW_PATCH` | 22 | 3 |
 
 ### 2.13" 的三个坑
 

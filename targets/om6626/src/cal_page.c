@@ -145,6 +145,15 @@ void cal_set_mode(uint8_t m, uint32_t now)
     else if (mode == 2) cal_layout_ruler(now);
 }
 
+/* 传图成功 = 屏幕落到图片页。只改状态、不重画：调用方（begin_refresh）已经
+ * 用新帧启动了刷新。这样即使上位机没发 0x00A2 0，零点也不会把日历盖回来。
+ * 已经挂着的零点定时器留着不删：它到点只会空跑一次，cal_tick 因 mode != 1 丢弃。 */
+void cal_note_image_page(void)
+{
+    mode = 0;
+    cal_wake = false;
+}
+
 bool cal_is_calendar(void) { return mode == 1; }
 
 void cal_tick(uint32_t now)
