@@ -1,4 +1,4 @@
-﻿#ifndef OD_OM6626_PORT_H
+#ifndef OD_OM6626_PORT_H
 #define OD_OM6626_PORT_H
 
 #include <stdbool.h>
@@ -49,6 +49,10 @@ enum {
 #endif
 
 /* 诊断：1 = 用 pm_sleep_check() 的返回值直方图代替 pm_power_manage() */
+#ifndef OD_PM_CHK
+#define OD_PM_CHK 0     /* 1 = 直接调用 checker 回调（危险，仅离线分析用） */
+#endif
+
 #ifndef OD_PM_DIAG
 #define OD_PM_DIAG 0
 #endif

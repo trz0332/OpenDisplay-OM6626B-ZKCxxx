@@ -26,7 +26,10 @@ enum {
  * 仍是一年量级，换来的是"任何时候都搜得到"。
  * 单位 0.625 ms，800 x 0.625 = 0.5 s。 */
 enum {
-    ADV_INTV = 3200,   /* 2 s：3200 x 0.625 ms = 2000 ms */
+#ifndef OD_ADV_INTV_UNITS
+#define OD_ADV_INTV_UNITS 3200
+#endif
+    ADV_INTV = OD_ADV_INTV_UNITS,   /* 0.625 ms 单位；3200 = 2 s */
     ADV_RESTART_DELAY_MS = 100u
 };
 

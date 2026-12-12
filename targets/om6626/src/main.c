@@ -232,12 +232,6 @@ int main(void)
              * 再照它的结论睡（等价于 pm_power_manage 的内部流程）。 */
             pm_status_t st = pm_sleep_check();
             if ((unsigned)st < 4u) ++pm_status_cnt[st];
-            if ((++chk_calls & 0x3FFu) == 0) {
-                /* 直接问三个 checker（地址来自符号表：pmu_timer / calib_repair / bb） */
-                chk_pmu = ((uint32_t (*)(void))0x0042b049u)();
-                chk_cal = ((uint32_t (*)(void))0x0042b649u)();
-                chk_bb  = ((uint32_t (*)(void))0x0042cc81u)();
-            }
             uint32_t t0 = board_now();
             pm_sleep(st);
             uint32_t dt = board_now() - t0;
