@@ -1,49 +1,66 @@
-# OpenDisplay for ZKC21B-NAE4 with OM6626B V1.3
+# ZKC21B-NAE4（2.13" 122×250 四色）移植说明
 
-Target for the `ZK_EL_OM26V/26SM/26SF_V1.3` board, running the factory firmware
-OMBLE2 2.4.7607 and equipped with a 152 × 296 B/W/R/Y display panel. This port utilizes
-constants, packet structures, and a streaming zlib decoder from the OpenDisplay/Firmware
-repository. The bootloader, radio stack, SPI, GPIO, timer, and BLE address storage
-rely on the OnMicro SDK. This port is decoupled from PlatformIO targets.
+> 目标板：ZKONG **ZKC21B-NAE4** ESL（PCB 丝印 `ZK_EL_OM26V/26SM/26SF_V1.3`）
+> 硬件：OM6626B（1 MB SFlash / 80 KB SRAM）+ 122×250 四色墨水屏（JD79661 兼容）+ RGB LED + NTAG（NFC 旁路）
+> 工程目录：`targets/om6626`（4.2" 的工程见 `targets/om6626_42`）
+> 状态：屏幕驱动、BLE 传图、日历页、图片掉电保存都已在真机跑通
 
-## Dependencies
+## 1. 关键参数
 
-Build, verification, and packaging commands are executed from the [repository root](../../README.md).
-
-| Component | Source | Manual Installation |
+| 参数 | 值 | 说明 |
 |---|---|---|
-| OnMicro SDK and `rom_lib_ble_1peripheral.a` | `make deps` downloads the `sdk/` directory from [FreeInk `8c6818d`](https://github.com/zxcirr/freeink/tree/8c6818d8d9adec6ff20ff3d51acd1e0ab660fa21/sdk). | Specify the absolute path to the `sdk/` directory for this revision via `SDK_ROOT`. |
-| OpenDisplay streaming zlib decoder | `make deps` and `make test` download the required files from [OpenDisplay `2cd03db`](https://github.com/OpenDisplay/Firmware/tree/2cd03dbec89d35d208890e6ce2404faba7e01aeb/lib/uzlib) and verify their hashes. | Specify the absolute path to the `lib/uzlib/` directory for this revision in `UZLIB_ROOT`. |
-| Boot QR encoder | `make deps` and `make test` download the MIT-licensed encoder from [Firmware_Unified `8cf27e2`](https://github.com/OpenDisplay/Firmware_Unified/tree/8cf27e2d2aaea9638e26ca20ad0e630340472353/third_party/qrcode) and verify its hashes. | Set `QRCODE_ROOT` to the directory containing `qrcode.c`, `qrcode.h` and `LICENSE`. |
-| ARM Compiler | [xPack GNU Arm Embedded GCC 12.3.1-1.2](https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/tag/v12.3.1-1.2) for building the firmware and the bootloader in SRAM. | Add the `bin` directory to your `PATH` or set the `CROSS_COMPILE` variable. |
-| Host `zlib` | The header and library are required only for `make test`. | Install using your operating system's package manager. |
+| 可见分辨率 | **122 × 250** | 面板实际显示区 |
+| 控制器 RAM 行宽 | **128 像素（32 字节）** | `0x61` 必须发 128，否则数据错位 |
+| 主机帧格式 | **7,625 字节** = 122×250÷4 | 上位机按连续 2bpp 发送 |
+| 面板缓冲 | **8,000 字节** = 32×250 | 每行补齐到 32 字节后再送屏 |
+| 颜色 | 黑 / 白 / 黄 / 红，2 bpp | `2=黄 3=红`，与协议一致 |
+| BLE 名称 | `OD` + 6 位地址（如 `ODD5D040`） | |
+| 固件版本 | 0.1.18 | |
 
-The firmware uses `od_zlib_stream_push` and `od_zlib_stream_poll`. These functions are provided by the `uzlib` copy from the OpenDisplay project. Using a Git submodule would have required including the entire OpenDisplay source repository or extracting its `lib/uzlib` component into a separate repository. The current bootloader retrieves only the necessary files and verifies them using their SHA-256 hashes. A dump of the factory firmware was used to analyze the board.
+### 踩过的三个坑
 
-| Variant | Output Files | Usage |
+1. **122 不能被 4 整除**：主机 30.5 字节/行，控制器按 32 字节/行取数 → 每行错位，越错越斜；
+2. **只改数据步长不够**：`0x61` 也必须报 128（控制器 RAM 宽），否则它仍按 122 解析；
+3. **必须重打包**：主机发的是连续 7,625 字节，刷屏前逐像素展开成 8,000 字节面板格式（`repack_panel_frame()`）。
+
+## 2. flash 布局
+
+| 区域 | 地址 | 说明 |
 |---|---|---|
-| `I2C=0` | `build/i2c0/opendisplay-zkc21b-nae4.{bin,hex,elf,map}` | BLE, display, RGB LED, and SWD |
-| `I2C=1` | `build/i2c1/opendisplay-zkc21b-nae4.{bin,hex,elf,map}` | BLE, display, RGB LED, NFC reads and writes, and SWD between I²C transfers |
+| boot + CPFT | `0x400000–0x403FFF` | 出厂区，**不写不擦** |
+| 应用 | `0x404000–0x451FFF` | 312 KB |
+| 图片存储 | `0x452000–0x454FFF` | 12 KB，magic + length + crc32 + 7,625 B |
+| 板型描述 | `0x4A7000` | `ZKC21B-NAE4` |
+| NVDS | `0x4F0000` | BLE 地址等 |
 
-Both variants verify the initial stack pointer (SP), the Thumb reset vector, and ensure that the `BIN` and `HEX` files match. Host tests verify RAW and zlib modes, PIPE sequencing and retransmissions, connection drops, configuration fragmentation (at an MTU of 23), screen update procedures, SPI errors, BUSY signal timeouts, LED commands, and flash sequences. With `I2C=1`, the tests also verify NDEF data reading across a two-block boundary. In testing with `py-opendisplay` 8.3.1 via a software transport, all four combinations—DIRECT/PIPE and RAW/zlib—successfully transmitted an accurate frame with an MTU of 247. The PIPE mode also functioned correctly with an MTU of 23. For the DIRECT mode, this client sends 230 bytes of data per block, requiring an MTU of at least 235.
+## 3. 启动页与 NFC
 
-## Format and Peripherals
+- 启动页二维码指向 `https://tmall.52hengshan.com:10996/tag?n=ODxxxxxx`（QR v4 / ECC-M，2 倍放大）；
+- NFC（仅 `i2c1` 变体）：开机把同一个 URL 写进 NTAG 的 NDEF URI 记录，
+  实现见 `src/nfc.c` 的 `od_nfc_program()` / `write_ndef()`；
+- NFC 的 I²C 与 SWD 复用 GPIO0/1，**有调试器时固件主动跳过 I²C**（保 SWD），
+  所以测 NFC 要拔掉探针再冷启动。
 
-- The BLE interface advertises a service and characteristic with the UUID `0x2446`, supporting "write," "write without response," and "notifications." The device name is `OD-ZKC21B`. MSD (Manufacturer Specific Data) uses the identifier `0x2446`. The BLE address is generated upon the first boot and stored in a dedicated NVDS region.
-- OpenDisplay supports reading configuration and version information, `DIRECT_WRITE` and `PIPE_WRITE` (with a window size of 1), full screen updates, and system restarts. Data transmission supports both RAW and zlib formats, with a 512-byte window. In RAW PIPE mode, the transmission concludes upon receipt of the final block; in compressed (zlib) PIPE mode, an explicit `END` command is required. The board configuration is embedded.
-- The display panel accepts 11,248 bytes per frame, with four pixels per byte (most significant pixel first). The color code sequence is: black, white, yellow, and red. The driver monitors the BUSY signal (with a timeout) and powers down the display after an update is complete. - The RGB LED is accessible via commands `0x0073` and `0x0075`. The RGB332 color value and
-brightness are converted into PWM signals for Timer 0. Patterns are executed based on a timer.
-- With `I2C=1`, `0x0083` reads and writes NDEF over 100 kHz I²C0 to the NT3H1201 at `0x55`. Reads return raw NDEF in one notification and are bounded by the MTU and a 94-byte cap. Writes target the leading NDEF TLV and preserve other tag data. GPIO0/1 revert to SWD after each I²C transfer. An active debugger causes NFC bus operations to fail. Disconnect the probe and power-cycle to test standalone NFC.
-- The startup screen is generated in `src/boot.c`. It uses the same frame buffer and full-refresh path as uploaded images. `READ_IDENT` (`0x0046`) reports the built-in JD79661 panel. [Firmware_Unified comparison](../../docs/firmware-unified.md)
+## 4. 日历页
 
-| Signal | GPIO | Level or Mode |
-|---|---:|---|
-| CS, SCLK, MOSI | 22, 15, 21 | SPI1 mode 0, 8 MHz, CS active low |
-| DC | 20 | 0 for command, 1 for data |
-| EPD RESET | 16 | active low |
-| BUSY | 3 | low = busy, high = ready |
-| EPD EN | 7 | active high |
-| RGB R, G, B | 4, 18, 17 | PWM, active low |
-| I²C SCL, SDA | 0, 1 | open-drain with pull-up enabled during exchange |
-| SWCLK, SWDIO | 0, 1 | SWD in idle state and with an active debugger |
-| BOOT, UART TX/RX, RESET MCU | 4, 5/6, 13 | Standard ROM ISP and MCU reset |
+竖版 250×122 布局：左侧月份网格 + 右侧四段（年 / 月日 / 农历 / 周号），
+零点自动重绘（`cal_arm` 一次最多睡 17 小时，一天醒 1–2 次）。
+时间来自上位机 `0x00A0` 对时，`time_valid` 只在 RAM，掉电需重新对时。
+
+## 5. 构建与刷机
+
+```bat
+cd .toolchain
+python build_win.py --port om6626 --i2c 0     rem 无 NFC（当前在用）
+python build_win.py --port om6626 --i2c 1     rem 带 NFC
+```
+
+```bat
+D:\Seafile\OM6626B\flash_clock.cmd "D:\Seafile\OM6626B\OpenDisplay-OM6626B\targets\om6626\build\i2c0"
+```
+
+## 6. 已知限制
+
+- **不做深睡**（2026-12-12 起）：主循环常开，空闲约 2–3 mA，靠广播间隔省电；
+- 32k 走内部 RC（±500 ppm，约每天漂 40 秒），日历零点会有几十秒偏差；
+- NFC 只在 `i2c1` 变体启用，且与 SWD 互斥。
