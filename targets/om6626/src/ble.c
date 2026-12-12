@@ -91,6 +91,7 @@ static uint16_t first_handle;
 static uint16_t att_mtu = ATT_MIN_MTU;
 static uint8_t connection = NO_CONNECTION;
 static bool advertise_pending;
+static bool adv_suspended;                /* 占空比广播：暂停期间不自动开播 */
 volatile uint8_t od_adv_err = 0xEE;
 volatile uint8_t od_adv_tries = 0;
 static uint32_t advertise_next;
@@ -138,15 +139,27 @@ static uint16_t att_capacity(void)
     return att_mtu - 3u;
 }
 
+#if OD_PM_SLEEP
+extern volatile uint32_t od_pm_wakes;   /* 调试用：main.c 里的唤醒计数 */
+#endif
+
 struct MsdAdvertisement od_msd(void)
 {
     /* 电池电压字段固定 0 = 未知：板上的采样通路（Pin30/GPIO12）标定不可靠，
      * 供电检测由用户另行实现（2026-12-11 按要求移除）。 */
-    return (struct MsdAdvertisement){
+    struct MsdAdvertisement msd = {
         .company_id = OD_COMPANY_ID,
         .battery_voltage_low = 0,
         .status = (uint8_t)(reboot_flag ? OD_MSD_STATUS_REBOOT_FLAG : 0),
     };
+#if OD_PM_SLEEP
+    /* 省电实验专用：dynamic[0..1] = 唤醒计数（小端），扫描即可读，
+     * 用来判断"深睡后还在按时被 BLE 事件唤醒"还是"已经卡死"。 */
+    uint32_t w = od_pm_wakes;
+    msd.dynamic[0] = (uint8_t)(w & 0xff);
+    msd.dynamic[1] = (uint8_t)((w >> 8) & 0xff);
+#endif
+    return msd;
 }
 
 bool od_notify(const uint8_t *data, size_t size)
@@ -267,6 +280,21 @@ bool od_ble_init(const uint8_t address[6])
     return true;
 }
 
+void od_ble_suspend_adv(void)
+{
+    adv_suspended = true;
+    advertise_pending = false;
+    if (adv_up) { ob_gap_adv_stop(0); adv_up = false; }
+    od_adv_running = 0;
+}
+
+void od_ble_resume_adv(uint32_t now)
+{
+    adv_suspended = false;
+    advertise_next = now;
+    advertise_pending = true;
+}
+
 bool od_ble_poll(uint32_t now)
 {
     if (reboot_requested && tx_count == 0) NVIC_SystemReset();
@@ -274,7 +302,7 @@ bool od_ble_poll(uint32_t now)
     /* 兜底（必须有）：控制器偶尔会进入"栈认为在广播、空中没有包"的静默状态，
      * 实测开机后几分钟内就可能发生，且不会自己好。这里 60 s 没进展就再发一次
      * start —— 实测能把广播救回来（每 60 s 最多一次，不会形成风暴）。 */
-    if (connection == NO_CONNECTION && !adv_up && !advertise_pending &&
+    if (connection == NO_CONNECTION && !adv_up && !advertise_pending && !adv_suspended &&
         (int32_t)(now - adv_state_at) >= (int32_t)OD_TICKS(60000u)) {
         advertise_pending = true;
         advertise_next = now;
@@ -282,7 +310,7 @@ bool od_ble_poll(uint32_t now)
 
     /* 只有确认当前没在广播时才 start：广播中再 start 一次会把控制器弄成
      * "栈说 STARTED、空中没包"的状态（2026-12-11 实测）。 */
-    if (advertise_pending && !adv_up && (int32_t)(now - advertise_next) >= 0) {
+    if (advertise_pending && !adv_up && !adv_suspended && (int32_t)(now - advertise_next) >= 0) {
         if (connection == NO_CONNECTION) adv_start_now(now);
         else advertise_pending = false;
     }

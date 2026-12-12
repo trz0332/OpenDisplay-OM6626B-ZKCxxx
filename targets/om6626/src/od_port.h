@@ -43,6 +43,21 @@ enum {
 #define OD_ENABLE_I2C 0
 #endif
 
+/* 1 = 空闲进 retention sleep（--pm 1）；0 = 常开，最稳 */
+#ifndef OD_PM_SLEEP
+#define OD_PM_SLEEP 0
+#endif
+
+/* 占空比广播：睡 60 s，醒来开广播 8 s */
+#ifndef OD_PM_DUTY
+#define OD_PM_DUTY 0
+#endif
+
+/* 对照实验：1 = 清醒窗口结束后停掉广播（仅用于定位唤醒源） */
+#ifndef OD_PM_STOP_ADV
+#define OD_PM_STOP_ADV 0
+#endif
+
 void od_receive(const uint8_t *value, size_t size, uint16_t att_capacity, uint32_t now);
 void od_session_reset(void);
 void od_refresh_complete(bool success);
