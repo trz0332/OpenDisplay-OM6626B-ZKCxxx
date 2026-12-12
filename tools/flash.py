@@ -142,10 +142,12 @@ def check_board(ocd):
     if ocd.read(0xE000ED00, 1) != [0x410FC241]:
         raise RuntimeError("Expected OM6626B Cortex-M4")
     profile = struct.pack("<8I", *ocd.read(BASE + 0xA7000, 8))
-    if (profile[:2] not in (b"\xb8\x06", b"\xb2\x06")
+    models = (b"ZKC21B-NAE4", b"ZKC42B-NE4")
+    # profile[0] 是板型/面板编号的低半字：0x6b2/0x6b8 = 2.13"，0x6b3 = 4.2"
+    if (profile[:2] not in (b"\xb8\x06", b"\xb2\x06", b"\xb3\x06")
             or profile[8:16] != bytes.fromhex("16ff100f15140307")
-            or profile[20:31] != b"ZKC21B-NAE4")
-        raise RuntimeError("Board model or display profile mismatch")
+            or not any(profile[20:31].startswith(m) for m in models)):
+        raise RuntimeError(f"Board model or display profile mismatch: {profile[20:31]!r}")
 
 
 def check_rom(ocd):

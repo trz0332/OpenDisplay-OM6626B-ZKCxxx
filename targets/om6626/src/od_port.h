@@ -1,4 +1,4 @@
-#ifndef OD_OM6626_PORT_H
+﻿#ifndef OD_OM6626_PORT_H
 #define OD_OM6626_PORT_H
 
 #include <stdbool.h>
@@ -40,7 +40,7 @@ enum {
 
 #define OD_FW_MAJOR 0
 #define OD_FW_MINOR 1
-#define OD_FW_PATCH 15
+#define OD_FW_PATCH 18
 
 #ifndef OD_ENABLE_I2C
 #define OD_ENABLE_I2C 0

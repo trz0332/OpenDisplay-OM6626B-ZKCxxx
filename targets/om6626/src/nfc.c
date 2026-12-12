@@ -284,6 +284,33 @@ static bool write_ndef(uint8_t type, const uint8_t *data, uint16_t size)
     return false;
 }
 
+volatile uint8_t od_nfc_ok;
+volatile uint8_t od_nfc_stage;
+char od_nfc_url[96];
+
+/* 把 "https://<base>?n=ODxxxxxx" 写成 NDEF URI 记录。
+ * 名字的 6 位十六进制取自 BLE 地址（和 scan response 里的名字一致）。 */
+void od_nfc_program(const uint8_t address[6])
+{
+    static const char hex[] = "0123456789ABCDEF";
+    const char *base = OD_NFC_URI_BASE "?n=OD";
+    unsigned n = 0;
+
+    od_nfc_ok = 0;
+    od_nfc_stage = OD_NFC_NONE;
+    while (base[n] && n < sizeof(od_nfc_url) - 8)
+        od_nfc_url[n] = base[n], ++n;
+    for (unsigned i = 0; i < 3; ++i) {
+        uint8_t byte = address[2 - i];
+        od_nfc_url[n++] = hex[byte >> 4];
+        od_nfc_url[n++] = hex[byte & 15];
+    }
+    od_nfc_url[n] = 0;
+
+    od_nfc_ok = write_ndef(OD_NFC_REC_URI, (const uint8_t *)od_nfc_url, (uint16_t)n) ? 1 : 0;
+    od_nfc_stage = trace.stage;
+}
+
 static void send_diagnostics(void)
 {
     const uint8_t reply[] = {RESP_ACK, RESP_NFC_ENDPOINT, OD_NFC_SUB_DIAGNOSTICS, 1,

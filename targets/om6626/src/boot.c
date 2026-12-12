@@ -54,26 +54,18 @@ static void __attribute__((unused)) draw_logo(uint8_t *frame)
     }
 }
 
+/* 二维码指向本机的网页：https://tmall.52hengshan.com:10996/tag?n=ODD5D040
+ * （2.13" 的名字是 OD + 地址后 3 字节；手机扫一下就能打开页面并直连）*/
 static void draw_qr(uint8_t *frame, const uint8_t address[6], unsigned x0, unsigned y0)
 {
-    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    /* Firmware_Unified's normal boot link. This port has no legacy tag type or key. */
-    uint8_t payload[23] = {0, 0, address[2], address[1], address[0]};
-    payload[21] = (uint8_t)(OD_MANUFACTURER_DIY >> 8);
-    payload[22] = (uint8_t)OD_MANUFACTURER_DIY;
-    char url[64] = "https://opendisplay.org/l/?";
+    static const char hex[] = "0123456789ABCDEF";
+    char url[80] = "https://tmall.52hengshan.com:10996/tag?n=OD";
     size_t pos = strlen(url);
-    uint16_t bits = 0;
-    unsigned count = 0;
-    for (size_t i = 0; i < sizeof(payload); ++i) {
-        bits = (uint16_t)((bits << 8) | payload[i]);
-        count += 8;
-        while (count >= 6) {
-            count -= 6;
-            url[pos++] = alphabet[(bits >> count) & 63];
-        }
+    for (unsigned i = 0; i < 3; ++i) {
+        uint8_t byte = address[2 - i];
+        url[pos++] = hex[byte >> 4];
+        url[pos++] = hex[byte & 15];
     }
-    url[pos++] = alphabet[(bits << (6 - count)) & 63];
     url[pos] = '\0';
 
     QRCode qr;
@@ -102,7 +94,7 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     draw_text(frame, 6, 4, 1, "ZKONG ESL");
     draw_text(frame, 6, 14, 2, "OD ZKC21B");
     fill(frame, 0, 30, OD_HEIGHT, 1, INK_BLACK);
-    draw_text(frame, 6, 36, 1, "URL: OpenDisplay.org");
+    draw_text(frame, 6, 36, 1, "URL: tmall page");
     draw_text(frame, 6, 48, 2, identity);
     draw_text(frame, 6, 64, 1, "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
     draw_text(frame, 6, 76, 1, "122x250 BWRY");

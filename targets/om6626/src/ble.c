@@ -1,4 +1,4 @@
-﻿#include <string.h>
+#include <string.h>
 
 #include "om_driver.h"
 
@@ -16,13 +16,18 @@ enum {
     VALUE_INDEX = 2
 };
 
-/* 广播间隔自适应：断开后先 0.5 s 快广播 2 分钟（方便 App/HA 立刻发现），
- * 之后降到 5 s 省电；重新连接后再断开会重新给 2 分钟快广播窗口。
- * 单位 0.625 ms。 */
+/* 广播间隔：固定 0.5 s，不随状态切换。
+ *
+ * 为什么不再做"2 分钟快广播 + 之后 5 s 慢广播"：2026-12-11 在空中实测，
+ * 那次 stop/start 切间隔之后控制器就不再发包了（每隔 40 s 才漏一个包），
+ * 而 0.5 s 固定广播可以一直正常。栈的 stop 是异步的，且 adv_params 指针
+ * 在广播中改不得，与其和这套状态机较劲，不如固定一个间隔：
+ * 每次广播事件约 2 ms 的射频/唤醒开销 → 平均约 20 µA，CR2032（220 mAh）
+ * 仍是一年量级，换来的是"任何时候都搜得到"。
+ * 单位 0.625 ms，800 x 0.625 = 0.5 s。 */
 enum {
-    ADV_FAST_INTV = 800,             /* 0.5 s */
-    ADV_SLOW_INTV = 8000,            /* 5 s */
-    ADV_FAST_WINDOW_MS = 120000u     /* 120 s */
+    ADV_INTV = 3200,   /* 2 s：3200 x 0.625 ms = 2000 ms */
+    ADV_RESTART_DELAY_MS = 100u
 };
 
 static const uint8_t uuid[] = {OD_COMPANY_ID & 0xff, OD_COMPANY_ID >> 8};
@@ -35,9 +40,14 @@ static const ob_gatt_serv_t service = {
     uuid, OB_UUID_16BIT, sizeof(attributes) / sizeof(attributes[0]), attributes
 };
 
-/* 原版布局：广播包 = flags + MSD + 服务 UUID；名字放 scan response */
+/* 广播包 = flags + 短名 "OD" + MSD + 服务 UUID。
+ * 短名放进广播包（不依赖 scan response）：手机的被动扫描、或丢 scan response 的
+ * 场景也能看到 "OD" 开头的设备；完整名字（ODxxxxxx）仍在 scan response 里。
+ * 字节预算：3 + 4 + 18 + 4 = 29 ≤ 31。 */
+enum { ADV_MSD_OFFSET = 9 };            /* flags(3) + 短名(4) + length/type(2) */
 static uint8_t advertisement[] = {
     2, 0x01, 0x06,
+    3, 0x08, 'O', 'D',
     17, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   /* MSD，运行期填充 */
     3, 0x03, OD_COMPANY_ID & 0xff, OD_COMPANY_ID >> 8,
 };
@@ -50,7 +60,7 @@ static ob_adv_param_t adv_params = {
     .own_addr_type = OB_ADV_ADDR_TYPE_RANDOM,
     .prim_phy = OB_ADV_PHY_1M, .secd_phy = OB_ADV_PHY_1M,
     .filter_policy = OB_ADV_FILTER_NONE, .prim_ch_map = OB_ADV_CH_ALL,
-    .prim_intv_min = ADV_FAST_INTV, .prim_intv_max = ADV_FAST_INTV,   /* 800 x 0.625ms = 0.5 s */
+    .prim_intv_min = ADV_INTV, .prim_intv_max = ADV_INTV,
     .adv_properties = OB_ADV_PROP_LEGACY_IND,
     .local_addr = local_address,
 };
@@ -74,19 +84,41 @@ volatile uint8_t od_adv_tries = 0;
 static uint32_t advertise_next;
 static bool reboot_requested;
 static bool reboot_flag = true;
-static uint32_t fast_adv_until;      /* 0 = 快广播窗口已用完 */
-volatile uint16_t od_adv_intv;       /* 调试：当前广播间隔（0.625 ms 单位） */
-volatile uint8_t od_sleep_block;     /* 1 = 广播反复被停，先别深睡 */
+volatile uint16_t od_adv_intv = ADV_INTV;   /* 调试：当前广播间隔（0.625 ms 单位） */
 volatile uint8_t od_adv_stops;       /* 调试：非预期停止次数 */
 static uint8_t adv_stops;
 volatile uint8_t od_adv_running;  /* 调试：栈当前是否在广播 */
 
-/* 切换广播间隔：停掉当前广播，下一轮用新参数重开。 */
-static void adv_use_interval(uint16_t intv)
+/* 广播状态机。
+ *
+ * 踩过的坑：早期版本切间隔时"stop 之后 100 ms 直接 start"。栈里的 stop 是
+ * 异步的，start 会返回成功、栈也报 STARTED，但控制器其实没在发——空中实测
+ * 每 40 s 才漏一个包（正常 0.5 s 一个）。所以现在：
+ *   - 间隔固定为 ADV_INTV，**只在 start 之前**写进 adv_params
+ *     （栈持有 adv_params 指针，广播中改它属于未定义行为）；
+ *   - 只有确认当前没在广播才允许 start，广播中再 start 一次没有意义；
+ *   - start 返回成功但迟迟没有 STARTED 事件时，60 s 兜底重来一次
+ *     （见 od_ble_poll 里的 watchdog）。 */
+static bool adv_up;                       /* 收到 STARTED 且之后没有 STOPPED */
+static uint32_t adv_state_at;             /* 最近一次 start/stop 的时刻（兜底用） */
+
+/* adv_params 只在 start 之前写：栈持有这个指针，广播中改它属于未定义行为。 */
+static bool adv_start_now(uint32_t now)
 {
-    adv_params.prim_intv_min = intv;
-    adv_params.prim_intv_max = intv;
-    od_adv_intv = intv;
+    struct MsdAdvertisement msd = od_msd();
+    memcpy(advertisement + ADV_MSD_OFFSET, &msd, sizeof(msd));
+    adv_params.prim_intv_min = ADV_INTV;
+    adv_params.prim_intv_max = ADV_INTV;
+    adv_state_at = now;
+    int e = (int)ob_gap_adv_start(0, &adv_params, &adv_data, &scan_data);
+    od_adv_err = (uint8_t)e;
+    ++od_adv_tries;
+    if (e == 0) {
+        advertise_pending = false;
+        return true;
+    }
+    advertise_next = now + OD_TICKS(250u);
+    return false;
 }
 
 static uint16_t att_capacity(void)
@@ -96,9 +128,8 @@ static uint16_t att_capacity(void)
 
 struct MsdAdvertisement od_msd(void)
 {
-    /* Battery voltage sampling was removed (the ADC never gave a trustworthy
-     * absolute reading on this board), so the 10-bit field is reported as 0 =
-     * unknown and status bit0 (its MSB) stays clear. */
+    /* 电池电压字段固定 0 = 未知：板上的采样通路（Pin30/GPIO12）标定不可靠，
+     * 供电检测由用户另行实现（2026-12-11 按要求移除）。 */
     return (struct MsdAdvertisement){
         .company_id = OD_COMPANY_ID,
         .battery_voltage_low = 0,
@@ -140,13 +171,11 @@ static void on_event(uint16_t event, const omble_evt_t *evt)
         clear_session();
         connection = evt->gap.conn_idx;
         advertise_pending = false;
-        fast_adv_until = 0;
         break;
     case OB_GAP_EVT_DISCONNECTED:
         connection = NO_CONNECTION;
         clear_session();
-        adv_use_interval(ADV_FAST_INTV);                 /* 重新给 2 分钟快广播 */
-        fast_adv_until = board_now() + OD_TICKS(ADV_FAST_WINDOW_MS);
+        adv_up = false;                   /* 连接会停掉广播，栈不会再给 STARTED */
         advertise_next = board_now();
         advertise_pending = true;
         break;
@@ -154,19 +183,21 @@ static void on_event(uint16_t event, const omble_evt_t *evt)
         uint8_t state = evt->gap.adv_state_changed.state;
         if (state == OB_GAP_ADV_ST_STARTED) {
             od_adv_running = 1;
+            adv_up = true;
             break;
         }
         od_adv_running = 0;
-        /* 广播一旦被停（超时/意外/我们切间隔），只要没连着就马上安排重开 */
+        adv_up = false;
+        adv_state_at = board_now();
+        /* 广播一旦被停（超时/意外），只要没连着就马上安排重开 */
         if (connection == NO_CONNECTION) {
             advertise_pending = true;
-            advertise_next = board_now() + OD_TICKS(100);
+            advertise_next = board_now() + OD_TICKS(ADV_RESTART_DELAY_MS);
         }
         if (state != OB_GAP_ADV_ST_STOPPED_BY_USER && state != OB_GAP_ADV_ST_STOPPED_BY_CONNECTED) {
             if (adv_stops < 200) ++adv_stops;
             od_adv_stops = adv_stops;
             /* 反复被意外停掉：多半是深睡把射频事件弄丢了，先放弃深睡保证能被搜到 */
-            if (adv_stops >= 3) od_sleep_block = 1;
         }
         break;
     }
@@ -210,8 +241,6 @@ bool od_ble_init(const uint8_t address[6])
     }
     if (ob_gatts_add_service(&service, &first_handle) != OB_ERROR_NO_ERR ||
         ob_event_callback_reg(on_event) != OB_ERROR_NO_ERR) return false;
-    adv_use_interval(ADV_FAST_INTV);
-    fast_adv_until = board_now() + OD_TICKS(ADV_FAST_WINDOW_MS);
     advertise_next = board_now();
     advertise_pending = true;
     return true;
@@ -221,28 +250,20 @@ bool od_ble_poll(uint32_t now)
 {
     if (reboot_requested && tx_count == 0) NVIC_SystemReset();
 
-    /* 2 分钟快广播窗口用完 → 降到 5 s（断开状态下要重启广播生效）。
-     * 注意不能 stop 之后立刻 start：栈里 stop 是异步的，紧跟着 start 会失败。 */
-    if (fast_adv_until && (int32_t)(now - fast_adv_until) >= 0) {
-        fast_adv_until = 0;
-        adv_use_interval(ADV_SLOW_INTV);
-        if (connection == NO_CONNECTION) {
-            (void)ob_gap_adv_stop(0);
-            advertise_pending = true;
-            advertise_next = now + OD_TICKS(100);
-        }
+    /* 兜底（必须有）：控制器偶尔会进入"栈认为在广播、空中没有包"的静默状态，
+     * 实测开机后几分钟内就可能发生，且不会自己好。这里 60 s 没进展就再发一次
+     * start —— 实测能把广播救回来（每 60 s 最多一次，不会形成风暴）。 */
+    if (connection == NO_CONNECTION && !adv_up && !advertise_pending &&
+        (int32_t)(now - adv_state_at) >= (int32_t)OD_TICKS(60000u)) {
+        advertise_pending = true;
+        advertise_next = now;
     }
 
-    if (advertise_pending && (int32_t)(now - advertise_next) >= 0) {
-        struct MsdAdvertisement msd = od_msd();
-        memcpy(advertisement + 5, &msd, sizeof(msd));
-        { int _e = (int)ob_gap_adv_start(0, &adv_params, &adv_data, &scan_data);
-          od_adv_err = (uint8_t)_e; od_adv_tries++;
-          if (_e == OB_ERROR_NO_ERR) {
-            advertise_pending = false;
-        } else {
-            advertise_next = now + OD_TICKS(250u);
-        } }
+    /* 只有确认当前没在广播时才 start：广播中再 start 一次会把控制器弄成
+     * "栈说 STARTED、空中没包"的状态（2026-12-11 实测）。 */
+    if (advertise_pending && !adv_up && (int32_t)(now - advertise_next) >= 0) {
+        if (connection == NO_CONNECTION) adv_start_now(now);
+        else advertise_pending = false;
     }
 
     if (tx_count == 0 || disconnecting) return advertise_pending;

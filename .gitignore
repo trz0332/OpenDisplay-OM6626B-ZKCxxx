@@ -6,6 +6,8 @@ __pycache__/
 *.log
 /targets/om6626/.deps/
 /targets/om6626/build/
+/targets/om6626_42/.deps/
+/targets/om6626_42/build/
 /.work/
 /captures/
 /dumps/

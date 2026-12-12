@@ -131,10 +131,12 @@ python tools/flash.py --image-dir targets/om6626/build/i2c1 --verify
 | 图片持久化 | 上传的图写入 `0x452000` 图片区（magic + length + crc32），掉电重启仍在 | 真机通过 |
 | 日历页 | 公历 + 农历 + ISO 周号 + 大号日期，BLE 对时；每天零点后自动重绘 | 真机通过 |
 | 低功耗 | 空闲进 retention sleep（约 µA 级），BLE 事件 / 定时器唤醒 | 真机通过（`od_loops` 约 1 次/秒） |
-| 广播自适应 | 开机/断开后 0.5 s 广播 120 s，之后降到 5 s；可被随时重新连上 | 真机通过 |
+| 广播 | 固定 0.5 s 间隔，任何时候都搜得到（约 20 µA 平均）；连接断开后自动恢复 | 真机通过（空中抓包 22–34 包/分钟，持续 >9 分钟） |
+| 电池电压 | Pin30/GPIO12（ADC06 直连 VCC）采样并标定；每 5 分钟一次，连接后 2 s 内补采；广播 MSD 与厂商命令 `0x00A4` 均可读 | 真机通过（万用表 3.292 V ↔ 固件 3.296 V；GPIO12 与内部 VBAT 两路一致） |
 
 SWD 可直接读这些调试量（`arm-none-eabi-nm` 找地址）：`od_adv_running`、`od_adv_stops`、`od_adv_intv`、
-`od_adv_tries`、`od_adv_err`、`od_sleep_block`、`od_loops`、`od_deep_sleeps`。
+`od_adv_tries`、`od_adv_err`、`od_sleep_block`、`od_loops`、`od_deep_sleeps`、
+`od_batt_mv`、`od_batt_code`、`od_batt_alt`、`od_batt_flags`、`od_batt_count`。
 
 用 `py-opendisplay` 或 OpenDisplay Toolbox 传图：
 

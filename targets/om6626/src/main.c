@@ -8,10 +8,12 @@
 #include "nvds_tags.h"
 #include "ob_config.h"
 #include "omble.h"
-#include "pm.h"
 #include "drv_pmu.h"
 
 #include "ble.h"
+#if OD_ENABLE_I2C
+#include "nfc.h"
+#endif
 #include "board.h"
 #include "cal_page.h"
 extern bool od_image_load(void);
@@ -44,43 +46,14 @@ void od_restore_bd_addr(void)
     nvds_put(NVDS_TAG_BD_ADDRESS, 6, g_bd_addr);
 }
 
-/* ==== 空闲深睡 ==========================================================
- * 不干活时进 retention sleep（数据手册 ~1.2 µA），靠 BLE 事件 / PMU 定时器 /
- * GPIO 唤醒；这样 CR2032 才可能从“几天”变成“几个月”。
- *
- * 两个关键点：
- * 1) BLE 协议栈在 ROM 里，它用 rom_pm_sleep_prevent/allow 记录自己的占用，
- *    状态位在 0x20013F28（PM_ID_NUM = 64 → 2 个字）；本工程链接的 SDK pm.c
- *    是另一份实现，两边的 pm_env 不共享。所以这里直接读 ROM 那两个字：
- *    BLE 一占用就只 WFI、绝不深睡。
- * 2) 面板状态机是靠轮询推进的，刷新期间给它一个 10 ms 的唤醒节拍，
- *    并且不允许深睡。
- * 上电后先保持清醒 30 s，方便 SWD 连接（刷机/调试）。
+/* ==== 主循环：不睡 ======================================================
+ * 2026-12-11 起明确不做任何睡眠（不做 retention deep sleep，也不 WFI 挂起）：
+ * 多个手机实测"只有开机那会儿能搜到广播"，而深睡是本工程唯一会动到射频
+ * 时钟/唤醒源的东西（§14.10、§14.12）。先把睡眠整段去掉，用最简单的
+ * "一直跑 + 固定间隔广播"把链路跑稳，功耗问题以后单独再做。
+ * 代价：CPU 常开约 2–3 mA。
  */
-enum {
-    ROM_PM_STATE_ADDR = 0x20013F28,
-    AWAKE_AFTER_BOOT_MS = 30000u,
-    PANEL_TICK_MS = 10u
-};
-
-static evt_timer_t idle_tick;
-static bool tick_armed;
-static bool sleep_locked;
-static uint32_t awake_until;
 volatile uint32_t od_loops;          /* 调试：主循环圈数 */
-volatile uint32_t od_deep_sleeps;    /* 调试：进入“可深睡”状态的圈数 */
-
-static void idle_tick_cb(evt_timer_t *timer, void *param)
-{
-    (void)timer;
-    (void)param;
-}
-
-static bool ble_allows_sleep(void)
-{
-    const volatile uint32_t *state = (const volatile uint32_t *)ROM_PM_STATE_ADDR;
-    return state[0] == 0 && state[1] == 0;
-}
 
 int main(void)
 {
@@ -113,40 +86,21 @@ int main(void)
     }
 
     __enable_irq();
-    awake_until = board_now() + OD_TICKS(AWAKE_AFTER_BOOT_MS);
+#if OD_ENABLE_I2C
+    /* 把本机连接参数写进 NTAG：手机碰一下打开网页，URL 里带 ?n=ODxxxxxx，
+     * 网页就能只列这一台设备。面板空闲时做，失败也不影响开机。 */
+    od_nfc_program(address);
+#endif
     /* 开机有存图就直接显示上次上传的图，没有才画二维码启动页。 */
     if (od_image_load()) od_show_saved_image(board_now());
     else od_show_boot_banner(address, board_now());
+
     while (1) {
         evt_schedule();
         uint32_t now = board_now();
         ++od_loops;
         od_panel_poll(now);
         cal_tick(now);
-        bool pending = od_ble_poll(now);
-
-        /* 面板状态机靠轮询推进：刷新期间给它 10 ms 节拍，并禁止深睡。 */
-        bool busy = od_panel_busy() || pending;
-        if (busy && !tick_armed) {
-            evt_timer_set(&idle_tick, PANEL_TICK_MS, EVT_TIMER_REPEAT, idle_tick_cb, NULL);
-            tick_armed = true;
-        } else if (!busy && tick_armed) {
-            evt_timer_del(&idle_tick);
-            tick_armed = false;
-        }
-
-        /* 空闲且 BLE 侧没占用才允许深睡；上电 30 s 内保持清醒；
-         * 若广播反复被停（od_sleep_block），说明深睡会弄丢射频事件，放弃深睡。 */
-        bool can_sleep = !busy && (int32_t)(now - awake_until) >= 0 &&
-                         !od_sleep_block && ble_allows_sleep();
-        if (can_sleep) {
-            if (sleep_locked) { pm_sleep_allow(PM_ID_USER0); sleep_locked = false; }
-            ++od_deep_sleeps;
-        } else if (!sleep_locked) {
-            pm_sleep_prevent(PM_ID_USER0);
-            sleep_locked = true;
-        }
-        /* 放松锁时进 retention sleep，否则只 WFI 等中断（面板节拍 / BLE / 定时器）。 */
-        pm_power_manage();
+        od_ble_poll(now);
     }
 }
