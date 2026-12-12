@@ -9,7 +9,7 @@ rem Power-cycle the tag when the countdown starts.
 
 set "BASE=D:\Seafile\OM6626B"
 set "IMG=%~1"
-if "%IMG%"=="" set "IMG=%BASE%\OpenDisplay-OM6626B\targets\om6626\build\board42\i2c0"
+if "%IMG%"=="" set "IMG=%BASE%\OpenDisplay-OM6626B\targets\om6626\build\board42\i2c1"
 
 echo.
 echo  ============================================================
