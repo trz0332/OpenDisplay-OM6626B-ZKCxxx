@@ -283,6 +283,11 @@ bool od_ble_init(const uint8_t address[6])
     return true;
 }
 
+const uint8_t *od_ble_local_address(void)
+{
+    return local_address;
+}
+
 void od_ble_suspend_adv(void)
 {
     adv_suspended = true;

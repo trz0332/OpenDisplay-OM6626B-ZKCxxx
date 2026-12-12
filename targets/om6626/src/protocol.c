@@ -687,11 +687,35 @@ void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t n
         else reply(RESP_NACK, opcode);
         break;
     }
-    case 0x00A2: {   /* vendor: page mode, 0 = image, 1 = calendar */
+    case 0x00A2: {   /* vendor: page mode, 0 = image, 1 = calendar, 2 = ruler, 3 = boot page */
         if (len == 1 && payload[0] <= 2) {
             cal_set_mode(payload[0], now);
             reply(RESP_ACK, opcode);
+        } else if (len == 1 && payload[0] == 3) {
+            /* back to the boot/QR page */
+            extern const uint8_t *od_ble_local_address(void);
+            od_show_boot_banner(od_ble_local_address(), now);
+            reply(RESP_ACK, opcode);
         } else reply(RESP_NACK, opcode);
+        break;
+    }
+    case 0x00A5: {   /* vendor: clear stored image (2.13 inch only) */
+        if (len != 0) { reply(RESP_NACK, opcode); break; }
+#if OD_IMG_STORE_ENABLE
+        {
+            const uint32_t off = IMG_STORE_ADDR - IMG_FLASH_BASE;
+            __disable_irq();
+            for (unsigned s = 0; s < IMG_STORE_SECTORS; ++s)
+                drv_sf_erase_sector(OM_SF, DRV_SFS_IFLASH, off + s * DRV_SF_SECTOR_SIZE);
+            __enable_irq();
+            img_saved_crc = 0;
+            image_valid = false;
+            reply(RESP_ACK, opcode);
+        }
+#else
+        /* 4.2 inch has no image store: no erase code is compiled in at all */
+        reply(RESP_NACK, opcode);
+#endif
         break;
     }
     case CMD_PARTIAL_WRITE_START: {
