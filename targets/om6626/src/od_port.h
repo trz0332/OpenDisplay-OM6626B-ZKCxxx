@@ -48,6 +48,11 @@ enum {
 #define OD_PM_SLEEP 0
 #endif
 
+/* 诊断：1 = 用 pm_sleep_check() 的返回值直方图代替 pm_power_manage() */
+#ifndef OD_PM_DIAG
+#define OD_PM_DIAG 0
+#endif
+
 /* 占空比广播：睡 60 s，醒来开广播 8 s */
 #ifndef OD_PM_DUTY
 #define OD_PM_DUTY 0

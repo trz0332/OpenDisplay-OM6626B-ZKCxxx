@@ -76,6 +76,11 @@ volatile uint32_t od_pm_wakes;       /* 调试：从 pm_power_manage() 返回的
 volatile uint32_t pm_sleep_ticks;    /* 调试：累计在 pm_power_manage() 里睡掉的 32k tick */
 volatile uint32_t pm_last_dt;        /* 调试：上一次睡了几个 tick */
 volatile uint32_t pm_max_dt;         /* 调试：最长一次睡了几个 tick */
+#if OD_PM_DIAG
+volatile uint32_t pm_status_cnt[4];  /* 调试：pm_sleep_check() 结果直方图 ACTIVE/IDLE/SLEEP/DEEP */
+/* 调试：分别调用三个 checker，记录各自返回值（0=ACTIVE 1=IDLE 2=SLEEP 3=DEEP） */
+volatile uint32_t chk_pmu, chk_cal, chk_bb, chk_calls;
+#endif
 
 static void idle_tick_cb(evt_timer_t *timer, void *param)
 {
@@ -222,9 +227,25 @@ int main(void)
         }
         /* 锁放开时进 retention sleep；持锁时只 WFI 等中断 */
         {
+#if OD_PM_DIAG
+            /* 诊断版：自己调 pm_sleep_check() 看 SDK 判定的状态，
+             * 再照它的结论睡（等价于 pm_power_manage 的内部流程）。 */
+            pm_status_t st = pm_sleep_check();
+            if ((unsigned)st < 4u) ++pm_status_cnt[st];
+            if ((++chk_calls & 0x3FFu) == 0) {
+                /* 直接问三个 checker（地址来自符号表：pmu_timer / calib_repair / bb） */
+                chk_pmu = ((uint32_t (*)(void))0x0042b049u)();
+                chk_cal = ((uint32_t (*)(void))0x0042b649u)();
+                chk_bb  = ((uint32_t (*)(void))0x0042cc81u)();
+            }
+            uint32_t t0 = board_now();
+            pm_sleep(st);
+            uint32_t dt = board_now() - t0;
+#else
             uint32_t t0 = board_now();
             pm_power_manage();
             uint32_t dt = board_now() - t0;
+#endif
             pm_last_dt = dt;
             if (dt > pm_max_dt) pm_max_dt = dt;
             pm_sleep_ticks += dt;
