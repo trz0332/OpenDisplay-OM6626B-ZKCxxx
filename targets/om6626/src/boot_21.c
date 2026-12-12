@@ -84,11 +84,13 @@ static void draw_qr(uint8_t *frame, const uint8_t address[6], unsigned x0, unsig
 void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
 {
     static const char hex[] = "0123456789ABCDEF";
-    char identity[] = "ID: OD000000";
+    /* 名字和 BLE / NFC / 二维码保持一致：OD_BLE_NAME_PREFIX + 6 位地址 */
+    char identity[] = OD_BLE_NAME_PREFIX "000000";
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];
-        identity[6 + i * 2] = hex[byte >> 4];
-        identity[7 + i * 2] = hex[byte & 15];
+        const unsigned base = sizeof(OD_BLE_NAME_PREFIX) - 1;
+        identity[base + i * 2] = hex[byte >> 4];
+        identity[base + i * 2 + 1] = hex[byte & 15];
     }
 
     memset(frame, 0x55, OD_PANEL_BYTES);

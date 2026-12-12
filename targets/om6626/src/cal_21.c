@@ -11,8 +11,8 @@
 
 enum { INK_BLACK = CAL_INK_BLACK, INK_WHITE = CAL_INK_WHITE, INK_YELLOW = CAL_INK_YELLOW, INK_RED = CAL_INK_RED };
 
-/* 可见页尺寸（= 面板尺寸，旋转由面板/0x11 或坐标映射处理） */
-enum { PAGE_W = OD_WIDTH, PAGE_H = OD_HEIGHT };
+/* 2.13" 的版面坐标是 250x122 横版（fill() 再做旋转映射到 122x250 的面板 RAM） */
+enum { PAGE_W = 250, PAGE_H = 122 };
 
 static uint8_t frame[OD_PANEL_BYTES];
 

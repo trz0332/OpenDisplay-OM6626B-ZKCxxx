@@ -34,7 +34,7 @@
 /* 400 能被 4 整除：面板缓冲就是主机帧，不需要独立的 panel_frame */
 #define OD_FRAME_IS_IMAGE   1
 
-#define OD_FW_PATCH         1
+#define OD_FW_PATCH         2
 
 #else
 
@@ -58,7 +58,7 @@
 /* 122 不能被 4 整除：需要 8000 字节的面板缓冲来重打包 */
 #define OD_FRAME_IS_IMAGE   0
 
-#define OD_FW_PATCH         18
+#define OD_FW_PATCH         20
 
 #endif
 

@@ -40,25 +40,30 @@ static const ob_gatt_serv_t service = {
     uuid, OB_UUID_16BIT, sizeof(attributes) / sizeof(attributes[0]), attributes
 };
 
-/* 广播包 = flags + 短名 "OD" + MSD + 服务 UUID。
- * 短名放进广播包（不依赖 scan response）：手机的被动扫描、或丢 scan response 的
- * 场景也能看到 "OD" 开头的设备；完整名字（ODxxxxxx）仍在 scan response 里。
- * 字节预算：3 + 4 + 18 + 4 = 29 ≤ 31。 */
-enum { ADV_MSD_OFFSET = 9 };            /* flags(3) + 短名(4) + length/type(2) */
-static uint8_t advertisement[] = {
-    2, 0x01, 0x06,
-    3, 0x08, 'O', 'D',
-    17, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   /* MSD，运行期填充 */
-    3, 0x03, OD_COMPANY_ID & 0xff, OD_COMPANY_ID >> 8,
-};
 /* 设备名 = OD_BLE_NAME_PREFIX + 6 位地址。
- *   2.13"： "OD"        + 6 位  ->  ODD5D040
+ *   2.13"： "OD-21BNE4-" + 6 位  ->  OD-21BNE4-D5D040
  *   4.2" ： "OD-42BNE4-" + 6 位  ->  OD-42BNE4-D5D040
- * 长度字节 = 1(type) + 名字长度。 */
+ *
+ * 广播包（31 B 上限）= flags(3) + 完整名字(2+16) + 服务 UUID(4) = 25 B，
+ * 名字放在**主广播**里：任何扫描器（含只做被动扫描的手机）都能直接看到型号，
+ * 不依赖 scan response。
+ * MSD（battery/status，18 B）挪到 scan response。 */
 #define OD_NAME_CHARS ((int)(sizeof(OD_BLE_NAME_TEMPLATE) - 1))
 static const char OD_BLE_NAME_TEMPLATE[] = OD_BLE_NAME_PREFIX "000000";
-static uint8_t scan_response[2 + sizeof(OD_BLE_NAME_TEMPLATE) - 1];
-enum { OD_NAME_HEX_OFFSET = 2 + (int)(sizeof(OD_BLE_NAME_TEMPLATE) - 1) - 6 };
+enum {
+    ADV_NAME_LEN_OFF = 3,               /* flags 之后是 长度/类型 两个字节 */
+    ADV_NAME_DATA_OFF = 5,
+    ADV_UUID_OFF = 5 + OD_NAME_CHARS,
+};
+static uint8_t advertisement[3 + 2 + OD_NAME_CHARS + 4];
+/* scan response 只有 MSD：长度(17) + 0xff + 16 字节 */
+static uint8_t scan_response[18] = {17, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+enum {
+    ADV_MSD_OFFSET = 2,                 /* scan_response: 长度/类型 之后 */
+    OD_NAME_PREFIX_CHARS = OD_NAME_CHARS - 6,
+};
+/* flags 段固定在前三个字节，初始化时补齐 */
+#define ADV_FLAGS_INIT  advertisement[0] = 2, advertisement[1] = 0x01, advertisement[2] = 0x06
 
 static uint8_t local_address[6];
 static ob_data_t adv_data = {advertisement, sizeof(advertisement)};
@@ -113,7 +118,7 @@ static uint32_t adv_state_at;             /* 最近一次 start/stop 的时刻�
 static bool adv_start_now(uint32_t now)
 {
     struct MsdAdvertisement msd = od_msd();
-    memcpy(advertisement + ADV_MSD_OFFSET, &msd, sizeof(msd));
+    memcpy(scan_response + ADV_MSD_OFFSET, &msd, sizeof(msd));
     adv_params.prim_intv_min = ADV_INTV;
     adv_params.prim_intv_max = ADV_INTV;
     adv_state_at = now;
@@ -241,14 +246,19 @@ bool od_ble_init(const uint8_t address[6])
 {
     memcpy(local_address, address, sizeof(local_address));
     static const char hex[] = "0123456789ABCDEF";
-    /* 广播名：长度 + 0x09(Complete Local Name) + 名字 */
-    memcpy(scan_response + 2, OD_BLE_NAME_TEMPLATE, (size_t)OD_NAME_CHARS);
-    scan_response[0] = (uint8_t)(OD_NAME_CHARS + 1);
-    scan_response[1] = 0x09;
+    /* 主广播：flags + 完整名字(类型 0x09) + 服务 UUID */
+    ADV_FLAGS_INIT;
+    advertisement[ADV_NAME_LEN_OFF] = (uint8_t)(OD_NAME_CHARS + 1);
+    advertisement[ADV_NAME_LEN_OFF + 1] = 0x09;
+    memcpy(advertisement + ADV_NAME_DATA_OFF, OD_BLE_NAME_TEMPLATE, (size_t)OD_NAME_CHARS);
+    advertisement[ADV_UUID_OFF + 0] = 3;
+    advertisement[ADV_UUID_OFF + 1] = 0x03;
+    advertisement[ADV_UUID_OFF + 2] = (uint8_t)(OD_COMPANY_ID & 0xff);
+    advertisement[ADV_UUID_OFF + 3] = (uint8_t)(OD_COMPANY_ID >> 8);
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];
-        scan_response[OD_NAME_HEX_OFFSET + i * 2] = (uint8_t)hex[byte >> 4];
-        scan_response[OD_NAME_HEX_OFFSET + i * 2 + 1] = (uint8_t)hex[byte & 15];
+        advertisement[ADV_NAME_DATA_OFF + OD_NAME_PREFIX_CHARS + i * 2] = (uint8_t)hex[byte >> 4];
+        advertisement[ADV_NAME_DATA_OFF + OD_NAME_PREFIX_CHARS + i * 2 + 1] = (uint8_t)hex[byte & 15];
     }
     if (ob_gatts_add_service(&service, &first_handle) != OB_ERROR_NO_ERR ||
         ob_event_callback_reg(on_event) != OB_ERROR_NO_ERR) return false;
