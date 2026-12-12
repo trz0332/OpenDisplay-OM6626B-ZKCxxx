@@ -1,10 +1,27 @@
 # OpenDisplay on ZKONG ESL（OM6626B 双板移植）
 
-> 一个仓库，两块价签：
+> 一个仓库（`OpenDisplay-OM6626B-ZKCxxx`），两块价签：
 > **ZKC21B-NAE4（2.13" 122×250）** 与 **ZKC42B-NE4（4.2" 400×300）**，都是四色墨水屏 + OM6626B。
 >
 > 基于 [OpenDisplay](https://github.com/OpenDisplay/Firmware_Unified) 的 BLE 协议移植：
 > 服务/特征 UUID `0x2446`，上位机（网页 / py-opendisplay）直接传图。
+
+### 型号命名规则
+
+ZKONG 的价签型号按 `ZKC` + 三组信息拼成，例如 **ZKC21BE4**：
+
+| 段 | 含义 | 例子 |
+|---|---|---|
+| `ZKC` | 产品系列（ZKONG 电子价签） | `ZKC` |
+| `21` | **屏幕对角尺寸**（整数，单位英寸 ×10） | `21` = 2.1 寸级（实际 2.13"）、`42` = 4.2" |
+| `B` | **蓝牙**（Bluetooth） | `B` = BLE |
+| `E4` | **屏幕颜色数** | `E4` = 四色（黑/白/黄/红） |
+
+所以：
+
+- `ZKC21B**E4**` → 2.13 寸四色 BLE 价签（本仓库 `targets/om6626`）
+- `ZKC42B**E4**` → 4.2 寸四色 BLE 价签（本仓库 `targets/om6626_42`）
+- 板型全名后面的 `-NAE4` / `-NE4` 是 ZKONG 的板级/批次后缀，固件里用它做板型校验（`0x4A7000`）。
 
 > [!WARNING]
 > 非官方移植，按现状提供，不保证量产可用。**首次写入前务必整片备份 flash**
