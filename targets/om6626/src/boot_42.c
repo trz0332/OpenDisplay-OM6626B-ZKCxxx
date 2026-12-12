@@ -76,12 +76,13 @@ static void draw_qr(uint8_t *frame, const uint8_t address[6], unsigned x0, unsig
 void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
 {
     static const char hex[] = "0123456789ABCDEF";
-    /* 4.2" 的名字是 OD-42BNE4-XXXXXX（XXXXXX = 地址后 3 字节）。 */
-    char identity[] = "OD-42BNE4-000000";
+    /* 名字和 BLE / NFC / 二维码保持一致：OD_BLE_NAME_PREFIX + 6 位地址 */
+    char identity[] = OD_BLE_NAME_PREFIX "000000";
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];
-        identity[10 + i * 2] = hex[byte >> 4];
-        identity[11 + i * 2] = hex[byte & 15];
+        const unsigned base = sizeof(OD_BLE_NAME_PREFIX) - 1;
+        identity[base + i * 2] = hex[byte >> 4];
+        identity[base + i * 2 + 1] = hex[byte & 15];
     }
 
     memset(frame, 0x55, OD_PANEL_BYTES);
@@ -92,7 +93,7 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
 
     draw_text(frame, 10, 62, 1, "ID:");
     draw_text(frame, 10, 74, 2, identity);
-    draw_text(frame, 10, 96, 1, "URL: OpenDisplay.org");
+    draw_text(frame, 10, 96, 1, "URL: tmall page");
     draw_text(frame, 10, 108, 1, "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
     draw_text(frame, 10, 120, 1, "400x300 BWRY 4-colour");
 

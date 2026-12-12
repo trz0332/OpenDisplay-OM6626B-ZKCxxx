@@ -98,9 +98,11 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     draw_text(frame, 6, 14, 2, "OD ZKC21B");
     fill(frame, 0, 30, OD_HEIGHT, 1, INK_BLACK);
     draw_text(frame, 6, 36, 1, "URL: tmall page");
-    draw_text(frame, 6, 48, 2, identity);
-    draw_text(frame, 6, 64, 1, "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
-    draw_text(frame, 6, 76, 1, "122x250 BWRY");
+    /* 名字比二维码宽，用小字体：ID: + 16 字符 x 6px = 120 px，离二维码(x=168)还有 48 px */
+    draw_text(frame, 6, 48, 1, "ID:");
+    draw_text(frame, 6 + 6 * 3, 48, 1, identity);
+    draw_text(frame, 6, 60, 1, "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
+    draw_text(frame, 6, 72, 1, "122x250 BWRY");
     draw_qr(frame, address, 168, 32);
     static const uint8_t inks[4] = {INK_BLACK, INK_WHITE, INK_YELLOW, INK_RED};
     const unsigned band = OD_HEIGHT / 4u;
