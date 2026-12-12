@@ -46,8 +46,8 @@
 #define OD_STRIDE           128
 #define OD_X_OFFSET         0
 
-/* 设备名：ODXXXXXX */
-#define OD_BLE_NAME_PREFIX  "OD"
+/* 设备名：OD-21BNE4-XXXXXX */
+#define OD_BLE_NAME_PREFIX  "OD-21BNE4-"
 
 /* 2.13" 上 2=黄 3=红，与协议一致 */
 #define OD_SWAP_RED_YELLOW  0

@@ -51,7 +51,8 @@ static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, co
 static void draw_qr(uint8_t *frame, const uint8_t address[6], unsigned x0, unsigned y0)
 {
     static const char hex[] = "0123456789ABCDEF";
-    char url[80] = "https://tmall.52hengshan.com:10996/tag?n=OD-42BNE4-";
+    /* 和 BLE 名字、NFC NDEF 用同一个前缀，保证三处一致 */
+    char url[96] = "https://tmall.52hengshan.com:10996/tag?n=" OD_BLE_NAME_PREFIX;
     size_t pos = strlen(url);
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];

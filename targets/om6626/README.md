@@ -44,7 +44,7 @@ python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%）
 |---|---|---|
 | `OD_WIDTH/HEIGHT/STRIDE` | 122 / 250 / **128** | 400 / 300 / 400 |
 | `OD_FRAME_IS_IMAGE` | 0（需要 8,000 B 面板缓冲） | 1（直接用 30,000 B 帧） |
-| `OD_BLE_NAME_PREFIX` | `"OD"` | `"OD-42BNE4-"` |
+| `OD_BLE_NAME_PREFIX` | `"OD-21BNE4-"` | `"OD-42BNE4-"` |
 | `OD_SWAP_RED_YELLOW` | 0 | 0（若换玻璃后红黄反了就改 1） |
 | `OD_IMG_STORE_ENABLE` | 1（`0x452000`，12 KB） | 0（30 KB 放不下） |
 | `OD_FW_PATCH` | 18 | 1 |
