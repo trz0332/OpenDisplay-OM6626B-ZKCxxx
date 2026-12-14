@@ -1,7 +1,8 @@
-﻿/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #include "od_port.h"
 #include "boot_font.h"
 #include "boot_logo.h"
+#include "boot_code_21.h"
 #include "qrcode.h"
 
 #include <string.h>
@@ -81,33 +82,36 @@ static void draw_qr(uint8_t *frame, const uint8_t address[6], unsigned x0, unsig
     }
 }
 
+/* 左侧微信小程序码（1 位黑白图，来自 boot_code_21.h） */
+static void draw_code(uint8_t *frame, unsigned x0, unsigned y0)
+{
+    for (unsigned y = 0; y < BOOT_CODE_H; ++y) {
+        const uint8_t *row = boot_code_bits + y * BOOT_CODE_STRIDE;
+        for (unsigned x = 0; x < BOOT_CODE_W; ++x) {
+            if (row[x >> 3] & (0x80u >> (x & 7)))
+                fill(frame, x0 + x, y0 + y, 1, 1, INK_BLACK);
+        }
+    }
+}
+
 void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
 {
     static const char hex[] = "0123456789ABCDEF";
     /* 名字和 BLE / NFC / 二维码保持一致：OD_BLE_NAME_PREFIX + 6 位地址 */
-    char identity[] = OD_BLE_NAME_PREFIX "000000";
+    char title[] = "ZKONG model:ZKC21B  id:" OD_BLE_NAME_PREFIX "000000";
+    const unsigned base = sizeof("ZKONG model:ZKC21B  id:" OD_BLE_NAME_PREFIX) - 1;
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];
-        const unsigned base = sizeof(OD_BLE_NAME_PREFIX) - 1;
-        identity[base + i * 2] = hex[byte >> 4];
-        identity[base + i * 2 + 1] = hex[byte & 15];
+        title[base + i * 2] = hex[byte >> 4];
+        title[base + i * 2 + 1] = hex[byte & 15];
     }
 
     memset(frame, 0x55, OD_PANEL_BYTES);
-    draw_text(frame, 6, 4, 1, "ZKONG ESL");
-    draw_text(frame, 6, 14, 2, "OD ZKC21B");
-    fill(frame, 0, 30, OD_HEIGHT, 1, INK_BLACK);
-    draw_text(frame, 6, 36, 1, "URL: tmall page");
-    /* 名字比二维码宽，用小字体：ID: + 16 字符 x 6px = 120 px，离二维码(x=168)还有 48 px */
-    draw_text(frame, 6, 48, 1, "ID:");
-    draw_text(frame, 6 + 6 * 3, 48, 1, identity);
-    draw_text(frame, 6, 60, 1, "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
-    draw_text(frame, 6, 72, 1, "122x250 BWRY");
+    draw_text(frame, 6, 4, 1, title);
+    draw_text(frame, 6, 15, 1,
+              "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
+              "  122x250 BWRY");
+    fill(frame, 0, 26, OD_HEIGHT, 1, INK_BLACK);
+    draw_code(frame, 43, 32);
     draw_qr(frame, address, 168, 32);
-    static const uint8_t inks[4] = {INK_BLACK, INK_WHITE, INK_YELLOW, INK_RED};
-    const unsigned band = OD_HEIGHT / 4u;
-    for (unsigned i = 0; i < 4; ++i) {
-        unsigned width = (i == 3u) ? OD_HEIGHT - 3u * band : band;
-        fill(frame, i * band, 108, width, 10, inks[i]);
-    }
 }

@@ -97,7 +97,8 @@ python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%，很紧
 | `src/main.c` `ble.c` `protocol.c` `board.c` `led.c` `calendar.c` `cal_page.c` | **共用** | 主循环、BLE 协议、传图、板级 IO、日历数据层 |
 | `src/od_board.h` | **共用** | 板级差异集中在这里（几何、名字前缀、颜色交换、掉电保存、版本号） |
 | `src/panel_21.c` / `panel_42.c` | 板级 | 面板初始化序列与刷屏状态机 |
-| `src/boot_21.c` / `boot_42.c` | 板级 | 启动页（含二维码排版） |
+| `src/boot_21.c` / `boot_42.c` | 板级 | 启动页（型号/ID/FW + 微信小程序码 + 原二维码） |
+| `src/boot_code_21.h` / `boot_code_42.h` | 板级 | 启动页小程序码 1bpp 位图（`.toolchain/gen_boot_code.py` 生成） |
 | `src/cal_21.c` / `cal_42.c` | 板级 | 日历页排版（只画，数据由 `cal_page.c` 给） |
 
 改主逻辑 → 只改共用文件，两块板同时生效；改显示/排版 → 只动对应板级文件。

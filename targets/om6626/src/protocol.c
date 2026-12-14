@@ -691,13 +691,14 @@ void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t n
         break;
     }
     case 0x00A2: {   /* vendor: page mode, 0 = image, 1 = calendar, 2 = ruler, 3 = boot page */
-        if (len == 1 && payload[0] <= 2) {
+        if (len == 1 && payload[0] <= 3) {
             cal_set_mode(payload[0], now);
-            reply(RESP_ACK, opcode);
-        } else if (len == 1 && payload[0] == 3) {
-            /* back to the boot/QR page */
-            extern const uint8_t *od_ble_local_address(void);
-            od_show_boot_banner(od_ble_local_address(), now);
+            if (payload[0] == 3) {
+                /* 首页：先切状态再画启动页。以前首页不改 mode，之前停过日历的话
+                 * 零点定时器会把日历重画上来。 */
+                extern const uint8_t *od_ble_local_address(void);
+                od_show_boot_banner(od_ble_local_address(), now);
+            }
             reply(RESP_ACK, opcode);
         } else reply(RESP_NACK, opcode);
         break;

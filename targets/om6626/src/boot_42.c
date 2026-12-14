@@ -2,6 +2,7 @@
 #include "od_port.h"
 #include "boot_font.h"
 #include "boot_logo.h"
+#include "boot_code_42.h"
 #include "qrcode.h"
 
 #include <string.h>
@@ -73,40 +74,37 @@ static void draw_qr(uint8_t *frame, const uint8_t address[6], unsigned x0, unsig
     }
 }
 
+/* 左侧微信小程序码（1 位黑白图，来自 boot_code_42.h） */
+static void draw_code(uint8_t *frame, unsigned x0, unsigned y0)
+{
+    for (unsigned y = 0; y < BOOT_CODE_H; ++y) {
+        const uint8_t *row = boot_code_bits + y * BOOT_CODE_STRIDE;
+        for (unsigned x = 0; x < BOOT_CODE_W; ++x) {
+            if (row[x >> 3] & (0x80u >> (x & 7)))
+                fill(frame, x0 + x, y0 + y, 1, 1, INK_BLACK);
+        }
+    }
+}
+
 void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
 {
     static const char hex[] = "0123456789ABCDEF";
     /* 名字和 BLE / NFC / 二维码保持一致：OD_BLE_NAME_PREFIX + 6 位地址 */
-    char identity[] = OD_BLE_NAME_PREFIX "000000";
+    char id[] = "id:" OD_BLE_NAME_PREFIX "000000";
+    const unsigned base = sizeof("id:" OD_BLE_NAME_PREFIX) - 1;
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];
-        const unsigned base = sizeof(OD_BLE_NAME_PREFIX) - 1;
-        identity[base + i * 2] = hex[byte >> 4];
-        identity[base + i * 2 + 1] = hex[byte & 15];
+        id[base + i * 2] = hex[byte >> 4];
+        id[base + i * 2 + 1] = hex[byte & 15];
     }
 
     memset(frame, 0x55, OD_PANEL_BYTES);
-
-    draw_text(frame, 10, 8, 1, "ZKONG ESL / OpenDisplay");
-    draw_text(frame, 10, 20, 3, "OD ZKC42B");
-    fill(frame, 0, 50, OD_WIDTH, 2, INK_BLACK);
-
-    draw_text(frame, 10, 62, 1, "ID:");
-    draw_text(frame, 10, 74, 2, identity);
-    draw_text(frame, 10, 96, 1, "URL: tmall page");
-    draw_text(frame, 10, 108, 1, "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH));
-    draw_text(frame, 10, 120, 1, "400x300 BWRY 4-colour");
-
-    /* 二维码放右侧：33 模块 x3 + 24 静默区 = 123 px，刚好塞进 300 高。 */
+    draw_text(frame, 10, 8, 2, "ZKONG model:ZKC42B");
+    draw_text(frame, 10 + 12 * (sizeof("ZKONG model:ZKC42B") - 1) + 12, 12, 1, id);
+    draw_text(frame, 10, 28, 2,
+              "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
+              "   400x300 BWRY");
+    fill(frame, 0, 48, OD_WIDTH, 2, INK_BLACK);
+    draw_code(frame, 26, 58);
     draw_qr(frame, address, 252, 58);
-
-    /* 底部四色带 + 分辨率刻度 */
-    static const uint8_t inks[4] = {INK_BLACK, INK_WHITE, INK_YELLOW, INK_RED};
-    const unsigned band = OD_WIDTH / 4u;
-    for (unsigned i = 0; i < 4; ++i) {
-        unsigned width = (i == 3u) ? OD_WIDTH - 3u * band : band;
-        fill(frame, i * band, 272, width, 20, inks[i]);
-    }
-    for (unsigned x = 0; x < OD_WIDTH; x += 50)
-        fill(frame, x, 292, 2, 6, INK_BLACK);
 }

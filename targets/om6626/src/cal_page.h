@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* mode 0 = image upload page, 1 = calendar page */
+/* Page mode: 0 = image, 1 = calendar, 2 = ruler, 3 = home/boot page. */
 void cal_set_mode(uint8_t mode, uint32_t now);
 bool cal_is_calendar(void);
 void cal_set_time(const uint8_t *cts10, uint32_t now);

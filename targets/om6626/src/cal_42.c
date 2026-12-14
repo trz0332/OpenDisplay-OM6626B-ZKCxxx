@@ -244,22 +244,22 @@ void cal_layout_ruler(uint32_t now)
 {
     memset(frame, 0x55, OD_PANEL_BYTES);
     /* border */
-    fill(0, 0, 250, 1, INK_BLACK);
-    fill(0, 121, 250, 1, INK_BLACK);
-    fill(0, 0, 1, 122, INK_BLACK);
-    fill(249, 0, 1, 122, INK_BLACK);
+    fill(0, 0, PAGE_W, 1, INK_BLACK);
+    fill(0, PAGE_H - 1, PAGE_W, 1, INK_BLACK);
+    fill(0, 0, 1, PAGE_H, INK_BLACK);
+    fill(PAGE_W - 1, 0, 1, PAGE_H, INK_BLACK);
     /* horizontal rulers every 10 px with y labels */
-    for (unsigned y = 0; y <= 121; y += 10) {
-        fill(10, y, 240, 1, INK_BLACK);
+    for (unsigned y = 0; y < PAGE_H; y += 10) {
+        fill(24, y, PAGE_W - 24, 1, INK_BLACK);
         char b[4];
         b[0] = (char)('0' + (y / 100) % 10);
         b[1] = (char)('0' + (y / 10) % 10);
         b[2] = (char)('0' + y % 10);
         b[3] = 0;
-        draw_ascii(2, y + 1 < 120 ? y + 1 : 118, 1, b);
+        draw_ascii(2, y + 1 < PAGE_H - 8 ? y + 1 : PAGE_H - 8, 1, b);
     }
     /* vertical markers every 25 px */
-    for (unsigned x = 0; x <= 249; x += 25) fill(x, 0, 1, 122, INK_BLACK);
+    for (unsigned x = 0; x < PAGE_W; x += 25) fill(x, 0, 1, PAGE_H, INK_BLACK);
     od_panel_start(frame, now);
 }
 

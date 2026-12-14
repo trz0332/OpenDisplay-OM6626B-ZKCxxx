@@ -19,7 +19,8 @@
 | `src/led.c` / `src/calendar.c` / `src/cjk_cal.h` | RGB 灯、农历换算、字库 |
 | `src/cal_page.c` | 日历数据层：对时、日期推进、零点定时、`struct cal_view` |
 | **`src/panel_21.c` / `panel_42.c`** | 面板初始化序列 + 刷屏状态机 |
-| **`src/boot_21.c` / `boot_42.c`** | 启动页排版（含二维码） |
+| **`src/boot_21.c` / `boot_42.c`** | 启动页排版（型号 / ID / FW + 微信小程序码 + 原二维码） |
+| **`src/boot_code_21.h` / `boot_code_42.h`** | 启动页小程序码 1bpp 位图（`.toolchain/gen_boot_code.py` 生成） |
 | **`src/cal_21.c` / `cal_42.c`** | 日历页排版（只画，数据来自 `cal_page.c`） |
 
 改主逻辑 → 只动共用文件，两块板同时生效。改显示 → 只动对应板级文件。
@@ -47,7 +48,7 @@ python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%）
 | `OD_BLE_NAME_PREFIX` | `"OD-21BNE4-"` | `"OD-42BNE4-"` |
 | `OD_SWAP_RED_YELLOW` | 0 | 0（若换玻璃后红黄反了就改 1） |
 | `OD_IMG_STORE_ENABLE` | 1（`0x452000`，12 KB） | 0（30 KB 放不下） |
-| `OD_FW_PATCH` | 22 | 3 |
+| `OD_FW_PATCH` | 26 | 7 |
 
 ### 2.13" 的三个坑
 

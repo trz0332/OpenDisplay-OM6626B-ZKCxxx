@@ -43,16 +43,19 @@ static void civil_from_days(int32_t z, int *y, unsigned *m, unsigned *d)
     *y = yy + (*m <= 2);
 }
 
+/* ISO 8601 周号（周一为一周之首，跨年按“本周星期四”所在年份归属）。
+ * 旧实现只算 (当天 - 1月1日)/7 + 1：1 月 1 日不是周一时整年都少一周，
+ * 2026-12-14 会显示 50（实际 51）；12/31 那几天也会被算成下一年第 1 周。 */
 static int iso_week(int32_t days)
 {
+    /* 1970-01-01 是星期四：周一=1…周日=7 */
+    int wd = (int)((days % 7 + 7 + 3) % 7) + 1;
+    int32_t thursday = days + (4 - wd);          /* 本周的星期四 */
     int y;
     unsigned m, d;
-    civil_from_days(days, &y, &m, &d);
+    civil_from_days(thursday, &y, &m, &d);
     int32_t jan1 = days_from_civil(y, 1, 1);
-    int w = (int)((days - jan1) / 7) + 1;
-    if (w < 1) w = 1;
-    if (w > 53) w = 53;
-    return w;
+    return (int)((thursday - jan1) / 7) + 1;
 }
 
 uint32_t cal_epoch(uint32_t now)
@@ -87,6 +90,8 @@ static void cal_timer_cb(evt_timer_t *timer, void *param)
 /* 一次定时最长能睡多久：PMU 定时器 32 位 @32768 Hz，evt_timer 的上限是
  * 2^31-1 tick（约 18.2 小时），这里留余量用 17 小时。 */
 #define CAL_MAX_STEP_S   61200u
+/* 零点唤醒时面板正忙（正在刷新/传图）的短重试间隔。 */
+#define CAL_BUSY_RETRY_MS 10000u
 
 static void cal_arm(uint32_t now)
 {
@@ -139,10 +144,20 @@ void cal_render(uint32_t now)
 
 void cal_set_mode(uint8_t m, uint32_t now)
 {
+    const uint8_t previous = mode;
     mode = m;
+    cal_wake = false;
     if (mode == 1) { cal_render(now); cal_arm(now); }
-    else if (mode == 0) { extern void od_show_saved_image(uint32_t); od_show_saved_image(now); }
+    else if (mode == 0) {
+        extern void od_show_saved_image(uint32_t);
+        /* 已经在刷图片时，重复的 0x00A2 0 不要重启整屏刷新：比如传图 END 之后
+         * 固件自己已经进入图片模式并启动了刷新，旧版上位机再补发一条就会多刷
+         * 一次、总耗时翻倍。 */
+        if (previous != 0 || !od_panel_busy()) od_show_saved_image(now);
+    }
     else if (mode == 2) cal_layout_ruler(now);
+    /* mode == 3（首页/启动页）：只记状态，屏由 protocol.c 的 od_show_boot_banner()
+     * 画。cal_tick 只在 mode == 1 时重画日历，所以停在这里不会被零点定时器盖掉。 */
 }
 
 /* 传图成功 = 屏幕落到图片页。只改状态、不重画：调用方（begin_refresh）已经
@@ -161,7 +176,13 @@ void cal_tick(uint32_t now)
     if (!cal_wake) return;
     cal_wake = false;
     if (mode != 1 || !time_valid) return;
-    if (od_panel_busy()) { cal_arm(now); return; }
+    if (od_panel_busy()) {
+        /* 面板正在刷新（零点刚好撞上传图/刷屏）：10 秒后重查日期。
+         * 不能直接 cal_arm(now)：此刻 sod 很小，会被排到下一个零点，
+         * 日历一整天都停在昨天。 */
+        evt_timer_set(&cal_timer, CAL_BUSY_RETRY_MS, EVT_TIMER_ONE_SHOT, cal_timer_cb, 0);
+        return;
+    }
     int32_t day = (int32_t)(cal_epoch(now) / 86400u);
     if (day != last_day) cal_render(now);
     cal_arm(now);          /* next wake: still to midnight, or +24h after it */
