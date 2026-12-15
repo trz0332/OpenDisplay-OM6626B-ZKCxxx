@@ -5,6 +5,7 @@ void od_image_save(void);
 
 #include "od_port.h"
 #include "opendisplay_protocol.h"
+#include "ota.h"
 #if OD_ENABLE_I2C
 #include "nfc.h"
 #endif
@@ -590,7 +591,9 @@ void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t n
 
     switch (command) {
     case CMD_REBOOT:
-        if (len == 0 && !od_panel_busy()) od_reboot_request();
+        /* Allow an explicit reboot even while a panel refresh is in flight:
+         * a stuck/long refresh must never make the tag unreachable. */
+        if (len == 0) od_reboot_request();
         else reply(RESP_NACK, opcode);
         break;
     case CMD_CONFIG_READ:
@@ -720,6 +723,18 @@ void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t n
         /* 4.2 inch has no image store: no erase code is compiled in at all */
         reply(RESP_NACK, opcode);
 #endif
+        break;
+    }
+    case OTA_CMD_BEGIN:
+    case OTA_CMD_DATA:
+    case OTA_CMD_END:
+    case OTA_CMD_ABORT: {
+        const bool ok = ota_handle(command, payload, len);
+        reply(ok ? RESP_ACK : RESP_NACK, opcode);
+        /* A successful END has written a valid staging header.  Reboot from
+         * the firmware itself so the update does not depend on the host
+         * getting a follow-up 0x000F through (panel busy, BLE disconnect, ...). */
+        if (ok && command == OTA_CMD_END) od_reboot_request();
         break;
     }
     case CMD_PARTIAL_WRITE_START: {

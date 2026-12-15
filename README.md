@@ -42,9 +42,10 @@ ZKONG 的价签型号按 `ZKC` + 三组信息拼成，例如 **ZKC21BE4**：
 | 方向 | host 侧补偿（rotate 90 + mirror-y） | 面板 `0x11=0x00`（X/Y 反向），软件不转 |
 | 图片掉电保存 | **有**（`0x452000`，12 KB） | **无**（30 KB 放不下，见 §5） |
 | BLE 名称 | `OD-21BNE4-` + 6 位地址 | `OD-42BNE4-` + 6 位地址 |
-| 固件版本 | 0.1.18 | 0.1.1 |
+| 固件版本 | 0.2.12 | 0.2.12 |
 | 工程目录 | 同一个 `targets/om6626`，编译时用 `--board` 选：`21` / `42` | ⬅ 同上 |
 | 细节文档 | [targets/om6626/README.md](targets/om6626/README.md)（两块板都在这一份里） | ⬅ 同上 |
+| OTA | 0.2.x 起支持 BLE OTA（bootloader + 暂存区 + 应用槽） | ⬅ 同上，见 [docs/ota.md](docs/ota.md) |
 
 两块板**都不做深睡**（2026-12-12 起）：主循环常开，靠广播间隔省电。原因见 §6。
 
@@ -62,7 +63,9 @@ DATA     6E400003-...  write（u32 offset + ≤240 B）
 - 指令：`0x01 INFO`、`0x02 BEGIN`、`0x03 COMMIT`、`0x04 ABORT`、`0x05 CLEAR`
 - 传图：`0x0070 START` / `0x0071 DATA` / `0x0072 END`，整帧 CRC32 校验
 - 图像格式：2bpp、MSB 优先、`0=黑 1=白 2=黄 3=红`
-- 厂商扩展：`0x00A0` 对时（10 字节 CTS）、`0x00A2` 页面模式（0=图 / 1=日历 / 2=刻度）
+- 厂商扩展：`0x00A0` 对时（10 字节 CTS）、`0x00A2` 页面模式（0=图 / 1=日历 / 2=刻度 / 3=首页）
+- OTA（0.2.x 起）：`0x00B0` BEGIN / `0x00B1` DATA / `0x00B2` END / `0x00B3` ABORT，
+  详见 [docs/ota.md](docs/ota.md)
 
 完整定义见 `include/opendisplay_protocol.h`。
 

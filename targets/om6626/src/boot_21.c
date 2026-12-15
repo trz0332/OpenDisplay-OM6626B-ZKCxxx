@@ -112,6 +112,15 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
               "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
               "  122x250 BWRY");
     fill(frame, 0, 26, OD_HEIGHT, 1, INK_BLACK);
-    draw_code(frame, 43, 32);
-    draw_qr(frame, address, 168, 32);
+    /* Keep the old home page's four-colour stripe at the bottom.  The
+     * codes end at y=112 after moving them up 2 px, so the 10 px stripe
+     * does not cover any code modules. */
+    draw_code(frame, 43, 30);
+    draw_qr(frame, address, 168, 30);
+    static const uint8_t inks[4] = {INK_BLACK, INK_WHITE, INK_YELLOW, INK_RED};
+    const unsigned band = OD_HEIGHT / 4u;
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned width = (i == 3u) ? OD_HEIGHT - 3u * band : band;
+        fill(frame, i * band, 112, width, 10, inks[i]);
+    }
 }

@@ -22,6 +22,25 @@ extern void od_show_saved_image(uint32_t);
 /* Three erased sectors in the V1.3 dump, separate from factory NVDS at 0xfc000. */
 #define PORT_NVDS_OFFSET 0x000f0000u
 
+/* Reset the BLE baseband at app startup.  It is in the always-on/PMU domain
+ * and is not reset by a CPU system reset; a software reboot would otherwise
+ * leave the previous BLE stack active and could hang drv_rf_init() (which runs
+ * before omble_init()/bb_init()).  This runs with interrupts still disabled. */
+static void reset_ble_baseband(void)
+{
+    uint32_t value = OM_PMU->MISC_CTRL;
+    value &= ~PMU_MISC_CTRL_BB_32K_SOFT_RSTN_MASK;
+    value |= PMU_MISC_CTRL_BB_1_RESET_MASK | PMU_MISC_CTRL_BB_2_RESET_MASK |
+             PMU_MISC_CTRL_BB_2_APB_RESET_MASK;
+    OM_PMU->MISC_CTRL = value;
+    DRV_DELAY_US(20);
+    value &= ~(PMU_MISC_CTRL_BB_1_RESET_MASK | PMU_MISC_CTRL_BB_2_RESET_MASK |
+               PMU_MISC_CTRL_BB_2_APB_RESET_MASK);
+    value |= PMU_MISC_CTRL_BB_32K_SOFT_RSTN_MASK;
+    OM_PMU->MISC_CTRL = value;
+    DRV_DELAY_US(20);
+}
+
 static bool load_address(uint8_t address[6])
 {
     if (nvds_init(PORT_NVDS_OFFSET) == NVDS_OK) {
@@ -40,6 +59,15 @@ static bool load_address(uint8_t address[6])
 }
 
 uint8_t g_bd_addr[6];
+
+static struct ob_stack_param ble_stack_param = {
+    .max_connection = 1,
+    .max_ext_adv_set = 1,
+    .max_att_mtu = 247,
+    .max_gatt_serv_num = OB_LE_HOST_MAX_GATT_SERV_NUM,
+    .max_gatt_write_cache = 0,
+    .smp_sc_support = false,
+};
 
 void od_restore_bd_addr(void)
 {
@@ -111,14 +139,6 @@ static bool ble_allows_sleep(void)
 
 int main(void)
 {
-    struct ob_stack_param stack = {
-        .max_connection = 1,
-        .max_ext_adv_set = 1,
-        .max_att_mtu = 247,
-        .max_gatt_serv_num = OB_LE_HOST_MAX_GATT_SERV_NUM,
-        .max_gatt_write_cache = 0,
-        .smp_sc_support = false,
-    };
     uint8_t address[6];
 
     drv_wdt_init(0);
@@ -127,6 +147,10 @@ int main(void)
      * CONFIG_XIP_FLASH_ALL 下才开，本工程没定义，所以这里显式打开。 */
     drv_icache_enable();
     board_init();
+    /* The LED is red until BLE init succeeds; a reset that hangs before the
+     * boot page shows no screen flash, so this makes the failure stage visible. */
+    board_led_color(255, 0, 0);
+    reset_ble_baseband();
     drv_pmu_32k_enable_in_deep_sleep(true);
     drv_rf_init();
     evt_init();
@@ -135,10 +159,11 @@ int main(void)
         for (;;) __WFI();
     }
     memcpy(g_bd_addr, address, 6);
-    if (omble_init(&stack) != OB_ERROR_NO_ERR || !od_ble_init(address)) {
+    if (omble_init(&ble_stack_param) != OB_ERROR_NO_ERR || !od_ble_init(address)) {
         for (;;) __WFI();
     }
 
+    board_led_color(0, 0, 0);
     __enable_irq();
 #if OD_PM_SLEEP
     pm_sleep_enable(true);

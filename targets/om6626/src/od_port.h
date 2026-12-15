@@ -36,7 +36,7 @@ enum {
 #define OD_TICKS(ms) (((ms) * 32768u + 999u) / 1000u)
 
 #define OD_FW_MAJOR 0
-#define OD_FW_MINOR 1
+#define OD_FW_MINOR 2
 /* OD_FW_PATCH 由 od_board.h 按板子给 */
 
 #ifndef OD_ENABLE_I2C

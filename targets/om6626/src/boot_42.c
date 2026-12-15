@@ -107,4 +107,13 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     fill(frame, 0, 48, OD_WIDTH, 2, INK_BLACK);
     draw_code(frame, 26, 58);
     draw_qr(frame, address, 252, 58);
+    /* Restore the old home page's four-colour stripe and tick marks. */
+    static const uint8_t inks[4] = {INK_BLACK, INK_WHITE, INK_YELLOW, INK_RED};
+    const unsigned band = OD_WIDTH / 4u;
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned width = (i == 3u) ? OD_WIDTH - 3u * band : band;
+        fill(frame, i * band, 272, width, 20, inks[i]);
+    }
+    for (unsigned x = 0; x < OD_WIDTH; x += 50)
+        fill(frame, x, 292, 2, 6, INK_BLACK);
 }

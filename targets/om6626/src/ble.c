@@ -27,10 +27,12 @@ enum {
  * 单位 0.625 ms，800 x 0.625 = 0.5 s。 */
 enum {
 #ifndef OD_ADV_INTV_UNITS
-#define OD_ADV_INTV_UNITS 3200
+#define OD_ADV_INTV_UNITS 800
 #endif
-    ADV_INTV = OD_ADV_INTV_UNITS,   /* 0.625 ms 单位；3200 = 2 s */
-    ADV_RESTART_DELAY_MS = 100u
+    ADV_INTV = OD_ADV_INTV_UNITS,   /* 0.625 ms 单位；800 = 0.5 s */
+    ADV_RESTART_DELAY_MS = 100u,
+    CONN_IDLE_MS = 60000u,
+    CONN_FORCE_MS = 5000u
 };
 
 static const uint8_t uuid[] = {OD_COMPANY_ID & 0xff, OD_COMPANY_ID >> 8};
@@ -99,6 +101,7 @@ volatile uint8_t od_adv_err = 0xEE;
 volatile uint8_t od_adv_tries = 0;
 static uint32_t advertise_next;
 static bool reboot_requested;
+static uint32_t reboot_at;
 static bool reboot_flag = true;
 volatile uint16_t od_adv_intv = ADV_INTV;   /* 调试：当前广播间隔（0.625 ms 单位） */
 volatile uint8_t od_adv_stops;       /* 调试：非预期停止次数 */
@@ -117,6 +120,7 @@ volatile uint8_t od_adv_running;  /* 调试：栈当前是否在广播 */
  *     （见 od_ble_poll 里的 watchdog）。 */
 static bool adv_up;                       /* 收到 STARTED 且之后没有 STOPPED */
 static uint32_t adv_state_at;             /* 最近一次 start/stop 的时刻（兜底用） */
+static uint32_t conn_activity;            /* 连接上最后一次有数据活动/开始断开的时刻 */
 
 /* adv_params 只在 start 之前写：栈持有这个指针，广播中改它属于未定义行为。 */
 static bool adv_start_now(uint32_t now)
@@ -179,7 +183,11 @@ bool od_notify(const uint8_t *data, size_t size)
 
 void od_reboot_request(void)
 {
+    if (reboot_requested) return;
     reboot_requested = true;
+    /* Let the last reply / ATT write response leave the radio before the
+     * CPU reset. */
+    reboot_at = board_now() + OD_TICKS(300u);
 }
 
 static void clear_session(void)
@@ -199,6 +207,7 @@ static void on_event(uint16_t event, const omble_evt_t *evt)
         clear_session();
         connection = evt->gap.conn_idx;
         advertise_pending = false;
+        conn_activity = board_now();
         break;
     case OB_GAP_EVT_DISCONNECTED:
         connection = NO_CONNECTION;
@@ -206,6 +215,7 @@ static void on_event(uint16_t event, const omble_evt_t *evt)
         adv_up = false;                   /* 连接会停掉广播，栈不会再给 STARTED */
         advertise_next = board_now();
         advertise_pending = true;
+        conn_activity = board_now();
         break;
     case OB_GAP_EVT_ADV_STATE_CHANGED: {
         uint8_t state = evt->gap.adv_state_changed.state;
@@ -245,12 +255,14 @@ static void on_event(uint16_t event, const omble_evt_t *evt)
             tx_head = (tx_head + 1) % TX_SLOTS;
             --tx_count;
             tx_progress = board_now();
+            conn_activity = board_now();
         }
         break;
     case OB_GATTS_EVT_WRITE_REQ:
         if (evt->gatt.conn_idx == connection && !disconnecting && !reboot_requested &&
             evt->gatt.write_req.att_hdl == first_handle + VALUE_INDEX &&
             tx_count <= TX_SLOTS - OD_CONFIG_MAX_FRAMES) {
+            conn_activity = board_now();
             od_receive(evt->gatt.write_req.data, evt->gatt.write_req.len,
                        att_capacity(), board_now());
         }
@@ -305,28 +317,57 @@ void od_ble_resume_adv(uint32_t now)
 
 bool od_ble_poll(uint32_t now)
 {
-    if (reboot_requested && tx_count == 0) NVIC_SystemReset();
+    /* Delay briefly so the last OTA END ACK / ATT write response can leave
+     * the radio, then reset the CPU.  Do NOT touch the live BLE baseband here:
+     * the BLE stack is still running with interrupts enabled, and resetting
+     * the always-on baseband from this context can hard-fault the CPU before
+     * the reset executes.  The new app resets the baseband at startup before
+     * omble_init() instead. */
+    if (reboot_requested && (int32_t)(now - reboot_at) >= 0)
+        drv_pmu_force_reboot();
 
-    /* 兜底（必须有）：控制器偶尔会进入"栈认为在广播、空中没有包"的静默状态，
-     * 实测开机后几分钟内就可能发生，且不会自己好。这里 60 s 没进展就再发一次
-     * start —— 实测能把广播救回来（每 60 s 最多一次，不会形成风暴）。 */
+    /* 兜底（必须有）：控制器偶尔会进入"栈认为在广播、空中没有包"的静默状态。
+     * 60 s 没进展就再发一次 start；实测能把广播救回来（每 60 s 最多一次）。 */
     if (connection == NO_CONNECTION && !adv_up && !advertise_pending && !adv_suspended &&
         (int32_t)(now - adv_state_at) >= (int32_t)OD_TICKS(60000u)) {
         advertise_pending = true;
         advertise_next = now;
     }
 
-    /* 只有确认当前没在广播时才 start：广播中再 start 一次会把控制器弄成
-     * "栈说 STARTED、空中没包"的状态（2026-12-11 实测）。 */
     if (advertise_pending && !adv_up && !adv_suspended && (int32_t)(now - advertise_next) >= 0) {
         if (connection == NO_CONNECTION) adv_start_now(now);
         else advertise_pending = false;
+    }
+
+    /* Connection watchdog.  The controller occasionally drops the link
+     * without delivering OB_GAP_EVT_DISCONNECTED; then the app keeps
+     * connection != NO_CONNECTION forever and never advertises again.
+     * After 60 s with no traffic, ask for a disconnect; if the stack still
+     * does not report one within 5 s, clear the local session and advertise
+     * again. */
+    if (connection != NO_CONNECTION) {
+        if (!disconnecting &&
+            (int32_t)(now - conn_activity) >= (int32_t)OD_TICKS(CONN_IDLE_MS)) {
+            disconnecting = ob_gap_disconnect(connection, 0x13) == OB_ERROR_NO_ERR;
+            conn_activity = now;
+        }
+        if (disconnecting &&
+            (int32_t)(now - conn_activity) >= (int32_t)OD_TICKS(CONN_FORCE_MS)) {
+            connection = NO_CONNECTION;
+            clear_session();
+            adv_up = false;
+            advertise_pending = true;
+            advertise_next = now;
+            conn_activity = now;
+            return advertise_pending;
+        }
     }
 
     if (tx_count == 0 || disconnecting) return advertise_pending;
     /* Panel polling can queue a notification after the loop sampled now. */
     if ((int32_t)(now - tx_progress) >= (int32_t)OD_TICKS(3000u)) {
         disconnecting = ob_gap_disconnect(connection, 0x13) == OB_ERROR_NO_ERR;
+        conn_activity = now;
         return !disconnecting;
     }
     if (!tx_in_flight) {

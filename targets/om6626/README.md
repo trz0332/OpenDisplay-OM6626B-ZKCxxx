@@ -22,8 +22,14 @@
 | **`src/boot_21.c` / `boot_42.c`** | 启动页排版（型号 / ID / FW + 微信小程序码 + 原二维码） |
 | **`src/boot_code_21.h` / `boot_code_42.h`** | 启动页小程序码 1bpp 位图（`.toolchain/gen_boot_code.py` 生成） |
 | **`src/cal_21.c` / `cal_42.c`** | 日历页排版（只画，数据来自 `cal_page.c`） |
+| `src/ota.c` / `ota.h` | 应用侧 OTA 接收（暂存区写入、SHA-256、暂存头） |
+| `src/ota_boot.c` | OTA bootloader（校验暂存镜像并搬到应用槽） |
+| `src/ota_layout.h` | OTA 分区布局常量（app/boot/暂存区/应用槽） |
+| `src/ota_sha.h` | 把 SDK 的小端 SHA-256 输出转成协议用的标准摘要 |
 
 改主逻辑 → 只动共用文件，两块板同时生效。改显示 → 只动对应板级文件。
+
+OTA 的详细布局、首次 SWD 迁移和客户端用法见 [`docs/ota.md`](../../docs/ota.md)。
 
 ## 2. 构建
 
@@ -48,7 +54,7 @@ python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%）
 | `OD_BLE_NAME_PREFIX` | `"OD-21BNE4-"` | `"OD-42BNE4-"` |
 | `OD_SWAP_RED_YELLOW` | 0 | 0（若换玻璃后红黄反了就改 1） |
 | `OD_IMG_STORE_ENABLE` | 1（`0x452000`，12 KB） | 0（30 KB 放不下） |
-| `OD_FW_PATCH` | 26 | 7 |
+| `OD_FW_PATCH` | 12 | 12 |
 
 ### 2.13" 的三个坑
 
