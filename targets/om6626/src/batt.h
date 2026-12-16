@@ -3,24 +3,22 @@
 
 #include <stdint.h>
 
-/* Battery / VCC sensing on Pin30 (GPIO12 = ADC06).
+/* Battery / VCC sensing through the chip's internal ADC_CH_VBAT channel,
+ * following the original vendor firmware (0x418CFC).
  *
  * od_batt_probe() runs once after board_init(); od_batt_tick() is called from the
  * main loop and resamples on its own schedule, and only while the panel is idle
  * so a refresh does not drag the reading down.
  *
  * The SWD-readable globals below are the diagnostic interface:
- *   od_batt_mv     calibrated millivolts, 0 = unknown
- *   od_batt_code   raw GPADC code the value came from
- *   od_batt_alt    raw code of the internal VBAT channel (0 = not sampled)
+ *   od_batt_mv     millivolts returned by drv_adc_read(), 0 = unknown
+ *   od_batt_code   last raw GPADC VBAT (CH_1) code (diagnostic)
+ *   od_batt_alt    kept for old debug tools; always 0 on the VBAT-only path
  *   od_batt_flags  BATT_FLAG_* bits
  *   od_batt_count  how many samples have run
  */
 enum {
-    BATT_FLAG_PRIMARY_OK = 1u << 0,  /* GPIO12 code inside the valid window */
-    BATT_FLAG_ALT_OK     = 1u << 1,  /* internal VBAT code inside the window */
-    BATT_FLAG_ALT_USED   = 1u << 2,  /* the reported value came from the VBAT channel */
-    BATT_FLAG_CROSSCHECK = 1u << 3,  /* this sample also read the VBAT channel */
+    BATT_FLAG_PRIMARY_OK = 1u << 0,  /* VBAT reading is inside the valid window */
     BATT_FLAG_DEFERRED   = 1u << 4,  /* last tick skipped: panel was busy */
 };
 
@@ -36,6 +34,6 @@ void od_batt_tick(uint32_t now);
  * reads is current even though the periodic resample is slow). */
 void od_batt_request(uint32_t now);
 
-uint16_t od_batt_millivolts(void);   /* calibrated millivolts, 0 = unknown */
+uint16_t od_batt_millivolts(void);   /* millivolts, 0 = unknown */
 
 #endif
