@@ -109,6 +109,14 @@ python .toolchain/build_win.py --board 42 --i2c 0     rem 4.2"  ZKC42B-NE4
 python .toolchain/build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%，很紧）
 ```
 
+也可以直接用批处理（自动选择仓库或上级目录的 `.venv`，否则用 PATH 里的 `python`）：
+
+```bat
+编译.cmd              rem 全部四个变体（2.13"/4.2" × i2c0/i2c1）
+编译.cmd 21 1         rem 只编 2.13" 带 NFC
+编译.cmd 42           rem 编 4.2" 的 i2c0 + i2c1
+```
+
 `--board 42` 会加 `-DOD_BOARD_42=1` 并换成板级源文件（`panel_42.c` / `boot_42.c` / `cal_42.c`）。
 
 产物在 `targets/om6626/build/board<21|42>/i2c<N>/`：
@@ -220,6 +228,7 @@ flash_clock.cmd     rem 2.13" 快速刷机，默认 targets/om6626/build/board21
 | 批处理 | 作用 |
 |---|---|
 | `安装编译工具.cmd` | 下载并校验 xPack arm-none-eabi-gcc 12.3.1-1.2（Windows x64）到 `.toolchain/`；已有安装可跳过 |
+| `编译.cmd` | 一键编译：无参数编全部四个变体；`编译.cmd 21` 编 2.13" 两种 i2c；`编译.cmd 21 1` / `42 0` 只编指定变体 |
 | `upload.cmd` | 调用 `upload_repo.ps1`，把整个仓库 `git add -A`、提交并推送到 `origin` 的 `main` |
 | `UploadToGitHub.cmd` | 备用上传入口，调用 `upload_github.ps1`；可设置提交身份、远端等，支持 `-DryRun` |
 | `flash_21.cmd` | 2.13" SWD 刷机；默认 `targets/om6626/build/board21/i2c1`，参数可传镜像目录和 `-Speed` |
