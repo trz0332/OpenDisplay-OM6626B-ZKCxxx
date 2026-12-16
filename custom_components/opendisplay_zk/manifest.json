@@ -1,0 +1,25 @@
+{
+  "domain": "opendisplay_zk",
+  "name": "OpenDisplay ZK",
+  "bluetooth": [
+    {
+      "connectable": true,
+      "manufacturer_id": 9286
+    },
+    {
+      "connectable": true,
+      "service_uuid": "00002446-0000-1000-8000-00805f9b34fb"
+    }
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth",
+    "http",
+    "media_source"
+  ],
+  "documentation": "https://github.com/thelok1s/OpenDisplay-OM6626B",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.3.1"
+}

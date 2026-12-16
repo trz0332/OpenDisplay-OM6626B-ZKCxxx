@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>ZKC21B 四色转换 + 上传（本地）</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--line:#2a2f3a;--fg:#e8ecf1;--dim:#98a2b3;--acc:#4f8cff}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+  main{max-width:1000px;margin:0 auto;padding:22px 16px calc(60px + env(safe-area-inset-bottom))}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px;
+         min-height:40px;touch-action:manipulation}
+  button.sec{background:#2a3140}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  select,input[type=file]{background:#0d1015;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;
+         max-width:100%;font-size:16px}
+  input[type=range]{width:100%}
+  canvas{background:#fff;border-radius:8px;display:block;image-rendering:pixelated;max-width:100%}
+  #orig{width:250px;height:auto;border-radius:8px;border:1px solid var(--line)}
+  #out{width:250px;height:auto}
+  #log{background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:10px;height:160px;overflow:auto;
+       font:12px/1.5 ui-monospace,Consolas,monospace;color:#c3ccd8;white-space:pre-wrap;overflow-wrap:anywhere}
+  .bar{height:8px;background:#222836;border-radius:99px;overflow:hidden;margin-top:8px}
+  .bar>i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+  .tag{font-size:12px;color:var(--dim)}
+  .ok{color:#43d17a}.err{color:#ff6b6b}
+
+  /* 手机 / 窄屏 */
+  @media (max-width: 700px){
+    main{padding:14px 10px calc(40px + env(safe-area-inset-bottom))}
+    h1{font-size:17px}
+    .sub{font-size:12px;margin-bottom:12px}
+    .card{padding:12px;border-radius:10px;margin-bottom:10px}
+    .row{gap:8px}
+    button{padding:10px 12px;flex:1 1 auto}
+    button.sec{flex:1 1 auto}
+    .grid{grid-template-columns:1fr 1fr;gap:8px}
+    #orig,#out{width:100%;max-width:340px}
+    #log{height:130px;font-size:11px}
+    textarea{font-size:16px !important}
+  }
+  @media (max-width: 420px){
+    .grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>ZKC21B 四色转换 + 上传</h1>
+  <div class="sub">本地页面，不依赖外网。用 Chrome / Edge 打开 http://localhost:8000/ 使用。</div>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnConnect">连接设备</button>
+      <button id="btnVersion" class="sec" disabled>固件版本</button>
+      <button id="btnSync" class="sec" disabled>同步时间</button>
+      <button id="btnCal" class="sec" disabled>显示日历</button>
+      <button id="btnImg" class="sec" disabled>图片模式</button>
+      <button id="btnHome" class="sec" disabled>回到首页</button>
+      <button id="btnClear" class="sec" disabled>清除图片</button>
+      <span id="dev" class="tag">未连接</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tag" style="margin-bottom:8px">LED（RGB，板载）</div>
+    <div class="row">
+      <label class="tag">R <input type="range" id="ledR" min="0" max="7" value="7"></label>
+      <label class="tag">G <input type="range" id="ledG" min="0" max="7" value="0"></label>
+      <label class="tag">B <input type="range" id="ledB" min="0" max="3" value="0"></label>
+      <label class="tag">亮度 <input type="range" id="ledBright" min="1" max="16" value="8"></label>
+      <span id="ledSwatch" style="display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid #333;background:#f00"></span>
+      <button id="btnLedSolid" class="sec" disabled>常亮</button>
+      <button id="btnLedBlink" class="sec" disabled>闪烁</button>
+      <button id="btnLedOff" class="sec" disabled>关闭</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tag" style="margin-bottom:8px">文字</div>
+    <div class="row">
+      <textarea id="txtInput" rows="3" style="flex:1 1 100%;min-width:0;width:100%;background:#0d1015;color:#e8ecf1;border:1px solid #2a2f3a;border-radius:8px;padding:8px" placeholder="输入要显示的文字（支持换行）"></textarea>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="tag">字体
+        <select id="txtFont">
+          <option value="'Microsoft YaHei',sans-serif">微软雅黑</option>
+          <option value="SimHei,sans-serif">黑体</option>
+          <option value="KaiTi,serif">楷体</option>
+          <option value="SimSun,serif">宋体</option>
+          <option value="monospace">等宽</option>
+          <option value="Arial,sans-serif">Arial</option>
+        </select>
+      </label>
+      <label class="tag">字号 <input type="range" id="txtSize" min="10" max="80" value="28"><span id="txtSizeVal">28</span></label>
+      <label class="tag"><input type="checkbox" id="txtBold"> 粗体</label>
+      <label class="tag">颜色
+        <select id="txtColor">
+          <option value="#000000">黑</option>
+          <option value="#c80000">红</option>
+          <option value="#ffcc00">黄</option>
+        </select>
+      </label>
+      <label class="tag">方向
+        <select id="txtOrient">
+          <option value="land">横排（屏幕正立）</option>
+          <option value="port">竖排</option>
+        </select>
+      </label>
+      <label class="tag">对齐
+        <select id="txtAlign">
+          <option value="center">居中</option>
+          <option value="left">左对齐</option>
+          <option value="right">右对齐</option>
+        </select>
+      </label>
+      <button id="btnText" disabled>生成文字图片</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <input type="file" id="file" accept="image/*">
+      <button id="btnConvert" class="sec" disabled>转换预览</button>
+      <button id="btnUpload" disabled>上传到屏幕</button>
+      <span id="status" class="tag"></span>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <label class="tag">适配
+        <select id="fit">
+          <option value="contain">完整显示</option>
+          <option value="cover">填满裁切</option>
+          <option value="stretch">拉伸</option>
+        </select>
+      </label>
+      <label class="tag">旋转
+        <select id="rotate">
+          <option value="0">0°</option><option value="90">90°</option>
+          <option value="180">180°</option><option value="270">270°</option>
+        </select>
+      </label>
+      <label class="tag">抖动
+        <select id="dither">
+          <option value="floyd-steinberg">Floyd–Steinberg</option>
+          <option value="none">无（直接映射）</option>
+          <option value="ordered">有序 Bayer 4×4</option>
+          <option value="burkes">Burkes</option>
+          <option value="atkinson">Atkinson</option>
+          <option value="stucki">Stucki</option>
+          <option value="sierra">Sierra</option>
+          <option value="sierra-lite">Sierra Lite</option>
+          <option value="jarvis-judice-ninke">Jarvis–Judice–Ninke</option>
+          <option value="dizzy">Dizzy</option>
+        </select>
+      </label>
+      <label class="tag">亮度 <span id="bv">0</span><input type="range" id="brightness" min="-100" max="100" value="0"></label>
+      <label class="tag">对比度 <span id="cv">0</span><input type="range" id="contrast" min="-100" max="100" value="0"></label>
+      <label class="tag">饱和度 <span id="sv">0</span><input type="range" id="saturation" min="-100" max="100" value="0"></label>
+      <label class="tag"><input type="checkbox" id="invert"> 反色</label>
+    </div>
+
+    <div class="row" style="margin-top:14px;align-items:flex-start">
+      <div>
+        <div class="tag">原图</div>
+        <canvas id="orig" width="250" height="122"></canvas>
+      </div>
+      <div>
+        <div class="tag" id="outLabel">四色结果 (122×250)</div>
+        <canvas id="out" width="250" height="122"></canvas>
+      </div>
+      <div style="flex:1 1 100%;min-width:0">
+        <div class="tag" id="bytesLabel">输出 7625 字节 · 2bpp · MSB 优先 · 0=黑 1=白 2=黄 3=红</div>
+        <div class="bar"><i id="prog"></i></div>
+        <div id="log" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <input type="file" id="otaFile" accept=".bin,application/octet-stream">
+      <button id="btnOta" class="sec" disabled>上传固件（OTA）</button>
+      <button id="btnReboot" class="sec" disabled>重启设备</button>
+      <span id="otaStatus" class="tag"></span>
+    </div>
+    <div class="tag" style="margin-top:8px">
+      选择 <b>*.ota.bin</b>（build/boardXX/i2cY/opendisplay-zkc21b-nae4.ota.bin），不要选 SWD 用的合并镜像。
+      首次升级到 OTA 布局需要先用 SWD 刷一次新的 bootloader+app 合并镜像。
+    </div>
+  </div>
+</main>
+
+<script>
+const SERVICE = 0x2446, CHAR = 0x2446;
+// NFC 碰一碰会带 ?n=ODxxxxxx 或 ?n=OD-42BNE4-xxxxxx：页面直接知道要连哪台
+const TARGET = (() => {
+  const v = new URLSearchParams(location.search).get('n') || '';
+  return /^OD-(?:21BNE4|42BNE4)-[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() :
+         (/^OD[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : '');
+})();
+const CMD_VERSION = 0x0043, CMD_START = 0x0070, CMD_DATA = 0x0071, CMD_END = 0x0072;
+const CMD_OTA_BEGIN = 0x00B0, CMD_OTA_DATA = 0x00B1, CMD_OTA_END = 0x00B2,
+      CMD_OTA_ABORT = 0x00B3, CMD_REBOOT = 0x000F;
+const OTA_APP_BASE = 0x00414000, OTA_APP_SIZE = 0x0003E000;
+const RESP_ACK = 0x00, REFRESH_OK = 0x73;
+/* 几何由设备型号决定：2.13" = 122×250（需 90°+镜像补偿），
+ * 4.2"（名字里带 42BNE4）= 400×300，直接 1:1。 */
+let MODEL = '21';
+let W = 122, H = 250, BYTES = W * H / 4;
+const PV = { w: 250, h: 122 };          /* 预览画布尺寸（2.13" 是横版） */
+function setModel(name) {
+  const is42 = /42BNE4/i.test(name || '');
+  MODEL = is42 ? '42' : '21';
+  W = is42 ? 400 : 122;
+  H = is42 ? 300 : 250;
+  BYTES = W * H / 4;
+  PV.w = is42 ? W : 250;
+  PV.h = is42 ? H : 122;
+  $('orig').width = PV.w; $('orig').height = PV.h;
+  $('out').width = PV.w; $('out').height = PV.h;
+  $('outLabel').textContent = is42 ? '四色结果 (400×300)' : '四色结果 (122×250)';
+  $('bytesLabel').textContent = `输出 ${BYTES} 字节 · 2bpp · MSB 优先 · 0=黑 1=白 2=黄 3=红`;
+  if (img) convert();
+}
+const CHUNK = 200;
+
+const PALETTE = [
+  { rgb: [0, 0, 0], css: '#000000' },
+  { rgb: [255, 255, 255], css: '#ffffff' },
+  { rgb: [255, 255, 0], css: '#ffff00' },
+  { rgb: [200, 0, 0], css: '#c80000' },
+];
+const BAYER = [
+  [0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5],
+].map(r => r.map(v => (v + 0.5) / 16 - 0.5));
+const KERNELS = {
+  'floyd-steinberg': [[1,0,7/16],[-1,1,3/16],[0,1,5/16],[1,1,1/16]],
+  'burkes': [[1,0,8/32],[2,0,4/32],[-2,1,2/32],[-1,1,4/32],[0,1,8/32],[1,1,4/32],[2,1,2/32]],
+  'stucki': [[1,0,8/42],[2,0,4/42],[-2,1,2/42],[-1,1,4/42],[0,1,8/42],[1,1,4/42],[2,1,2/42],
+             [-2,2,1/42],[-1,2,2/42],[0,2,4/42],[1,2,2/42],[2,2,1/42]],
+  'sierra': [[1,0,5/32],[2,0,3/32],[-2,1,2/32],[-1,1,4/32],[0,1,5/32],[1,1,4/32],[2,1,2/32],
+             [-1,2,2/32],[0,2,3/32],[1,2,2/32]],
+  'sierra-lite': [[1,0,2/4],[0,1,1/4],[-1,1,1/4]],
+  'jarvis-judice-ninke': [[1,0,7/48],[2,0,5/48],[-2,1,3/48],[-1,1,5/48],[0,1,7/48],[1,1,5/48],[2,1,3/48],
+             [-2,2,1/48],[-1,2,3/48],[0,2,5/48],[1,2,3/48],[2,2,1/48]],
+  'atkinson': [[1,0,1/8],[2,0,1/8],[-1,1,1/8],[0,1,1/8],[1,1,1/8],[0,2,1/8]],
+};
+
+let img = null;
+let device = null, server = null, charac = null;
+let q = [], waiters = [];
+const $ = id => document.getElementById(id);
+
+function log(m, cls) {
+  const el = $('log'); const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = `[${new Date().toLocaleTimeString()}] ${m}`;
+  el.appendChild(d); el.scrollTop = el.scrollHeight;
+}
+function hex2(b) { return b.toString(16).padStart(2, '0'); }
+function hexs(a) { return Array.from(a).map(hex2).join(' '); }
+function prog(p) { $('prog').style.width = `${Math.round(p * 100)}%`; }
+
+/* ---------- 转换 ---------- */
+function adjust(data) {
+  const br = +$('brightness').value * 2.55;
+  const c = (+$('contrast').value + 100) / 100;
+  const c2 = (1 - c) * 128;
+  const s = (+$('saturation').value + 100) / 100;
+  const inv = $('invert').checked;
+  for (let i = 0; i < data.length; i += 4) {
+    let r = data[i] * c + c2 + br;
+    let g = data[i+1] * c + c2 + br;
+    let b = data[i+2] * c + c2 + br;
+    const gray = 0.2126*r + 0.7152*g + 0.0722*b;
+    r = gray + (r - gray) * s; g = gray + (g - gray) * s; b = gray + (b - gray) * s;
+    if (inv) { r = 255-r; g = 255-g; b = 255-b; }
+    data[i] = Math.max(0, Math.min(255, r));
+    data[i+1] = Math.max(0, Math.min(255, g));
+    data[i+2] = Math.max(0, Math.min(255, b));
+  }
+}
+function nearest(r, g, b) {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const p = PALETTE[i].rgb;
+    const d = (r-p[0])**2 + (g-p[1])**2 + (b-p[2])**2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function quantize(data, mode) {
+  const out = new Uint8Array(BYTES);
+  const err = new Float32Array(W * H * 3);
+  const kernel = mode === 'none' || mode === 'ordered' || mode === 'dizzy' ? null : KERNELS[mode];
+  const clamp = v => v < 0 ? 0 : v > 255 ? 255 : v;
+  let seed = 0x9e3779b9;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const p = y * W + x, ei = p * 3;
+      let r = data[p*4] + err[ei], g = data[p*4+1] + err[ei+1], b = data[p*4+2] + err[ei+2];
+      r = clamp(r); g = clamp(g); b = clamp(b);
+      if (mode === 'ordered') {
+        const t = BAYER[y & 3][x & 3] * 80;
+        r = clamp(r + t); g = clamp(g + t); b = clamp(b + t);
+      } else if (mode === 'dizzy') {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const t = ((seed >>> 16) / 65535 - 0.5) * 110;
+        r = clamp(r + t); g = clamp(g + t); b = clamp(b + t);
+      }
+      const k = nearest(r, g, b);
+      out[p >> 2] |= k << (6 - (p & 3) * 2);
+      if (kernel) {
+        const er = r - PALETTE[k].rgb[0], eg = g - PALETTE[k].rgb[1], eb = b - PALETTE[k].rgb[2];
+        for (const [dx, dy, f] of kernel) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= W || ny >= H) continue;
+          const j = (ny * W + nx) * 3;
+          err[j] += er * f; err[j+1] += eg * f; err[j+2] += eb * f;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function convert() {
+  if (!img) { log('还没选图片', 'err'); return null; }
+  try {
+    const fit = $('fit').value;
+    const rot = +$('rotate').value;
+
+    const P = document.createElement('canvas');
+    P.width = W; P.height = H;
+    const pctx = P.getContext('2d', { willReadFrequently: true });
+    pctx.fillStyle = '#fff'; pctx.fillRect(0, 0, W, H);
+
+    const swap = rot === 90 || rot === 270;
+    const dw = swap ? H : W, dh = swap ? W : H;
+    let w, h;
+    if (fit === 'stretch') { w = dw; h = dh; }
+    else {
+      const sc = fit === 'cover' ? Math.max(dw/img.width, dh/img.height) : Math.min(dw/img.width, dh/img.height);
+      w = img.width * sc; h = img.height * sc;
+    }
+    pctx.save();
+    if (rot === 90) { pctx.translate(W, 0); pctx.rotate(Math.PI/2); }
+    else if (rot === 180) { pctx.translate(W, H); pctx.rotate(Math.PI); }
+    else if (rot === 270) { pctx.translate(0, H); pctx.rotate(-Math.PI/2); }
+    pctx.drawImage(img, (dw-w)/2, (dh-h)/2, w, h);
+    pctx.restore();
+
+    const px = pctx.getImageData(0, 0, W, H);
+    adjust(px.data);
+    const packed = quantize(px.data, $('dither').value);
+
+    // 原图预览：设备上 x = 249 - row, y = col
+    const od = pctx.createImageData(PV.w, PV.h);
+    for (let row = 0; row < H; row++) {
+      for (let col = 0; col < W; col++) {
+        const s = (row * W + col) * 4;
+        const d = MODEL === '42' ? (row * W + col) * 4 : (col * 250 + (249 - row)) * 4;
+        od.data[d] = px.data[s]; od.data[d+1] = px.data[s+1];
+        od.data[d+2] = px.data[s+2]; od.data[d+3] = 255;
+      }
+    }
+    $('orig').getContext('2d').putImageData(od, 0, 0);
+
+    // 四色预览（同样镜像映射），一次 putImageData，不再逐像素 fillRect
+    const outC = $('out');
+    const octx = outC.getContext('2d');
+    const oi = octx.createImageData(PV.w, PV.h);
+    const count = [0, 0, 0, 0];
+    for (let row = 0; row < H; row++) {
+      for (let col = 0; col < W; col++) {
+        const p2 = row * W + col;
+        const v = (packed[p2 >> 2] >> (6 - (p2 & 3) * 2)) & 3;
+        count[v]++;
+        const rgb = PALETTE[v].rgb;
+        const d = MODEL === '42' ? (row * W + col) * 4 : (col * 250 + (249 - row)) * 4;
+        oi.data[d] = rgb[0]; oi.data[d+1] = rgb[1]; oi.data[d+2] = rgb[2]; oi.data[d+3] = 255;
+      }
+    }
+    octx.putImageData(oi, 0, 0);
+
+    log(`转换完成：黑 ${count[0]} 白 ${count[1]} 黄 ${count[2]} 红 ${count[3]}（共 ${W*H} 像素）`, 'ok');
+    $('btnUpload').disabled = !charac;
+    return packed;
+  } catch (e) {
+    log(`转换失败: ${e.message}`, 'err');
+    return null;
+  }
+}
+
+/* ---------- BLE ---------- */
+function onNotify(e) {
+  const v = new Uint8Array(e.target.value.buffer);
+  if (waiters.length) waiters.shift()(v); else q.push(v);
+}
+function waitNotify(ms = 5000) {
+  if (q.length) return Promise.resolve(q.shift());
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('等待设备响应超时')), ms);
+    waiters.push(v => { clearTimeout(t); res(v); });
+  });
+}
+function fr(cmd, data) {
+  const o = new Uint8Array(2 + (data ? data.length : 0));
+  o[0] = cmd >> 8; o[1] = cmd & 0xff;
+  if (data) o.set(data, 2);
+  return o;
+}
+async function wr(payload) { await charac.writeValueWithResponse(new Uint8Array(payload)); }
+
+async function connect() {
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      // 带 ?n= 打开时只列出这一台（严格按名字），没带参数才列出所有 OD*
+      filters: TARGET ? [{ name: TARGET }] : [{ namePrefix: 'OD' }],
+      optionalServices: [SERVICE],
+    });
+    device.addEventListener('gattserverdisconnected', () => {
+      log('设备已断开', 'err'); $('dev').textContent = '未连接';
+      $('btnUpload').disabled = true; $('btnVersion').disabled = true;
+      for (const b of ['btnLedSolid','btnLedBlink','btnLedOff','btnText','btnHome','btnClear','btnOta','btnReboot']) $(b).disabled = true;
+    });
+    server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SERVICE);
+    charac = await svc.getCharacteristic(CHAR);
+    await charac.startNotifications();
+    charac.addEventListener('characteristicvaluechanged', onNotify);
+    $('dev').textContent = device.name || device.id;
+    setModel(device.name || '');
+    $('btnVersion').disabled = false;
+    $('btnUpload').disabled = !img;
+    for (const b of ['btnLedSolid','btnLedBlink','btnLedOff','btnText','btnSync','btnCal','btnImg','btnHome']) $(b).disabled = false;
+  $('btnClear').disabled = MODEL !== '21';   /* 只有 2.13 寸有图片存储区 */
+    $('btnOta').disabled = !$('otaFile').files.length;
+    $('btnReboot').disabled = false;
+    log(`已连接 ${device.name || device.id}`, 'ok');
+  } catch (e) { log(`连接失败: ${e.message}`, 'err'); }
+}
+
+async function version() {
+  try {
+    q = []; waiters = [];
+    await wr(fr(CMD_VERSION));
+    const v = await waitNotify(3000);
+    const sha = String.fromCharCode(...v.slice(5, 5 + v[4]));
+    log(`固件 ${v[2]}.${v[3]}.${v[5 + v[4]] || 0} build ${sha}`, 'ok');
+  } catch (e) { log(`读版本失败: ${e.message}`, 'err'); }
+}
+
+async function upload() {
+  const data = convert();
+  if (!data) return;
+  if (!charac) { log('还没连接设备', 'err'); return; }
+  $('btnUpload').disabled = true; prog(0); $('status').textContent = '发送中…';
+  try {
+    q = []; waiters = [];
+    await wr(fr(CMD_START));
+    const a = await waitNotify(3000);
+    if (a[0] !== RESP_ACK) throw new Error(`START 拒绝 0x${hex2(a[0])}`);
+    let sent = 0, blocks = 0;
+    while (sent < data.length) {
+      const n = Math.min(CHUNK, data.length - sent);
+      await wr(fr(CMD_DATA, data.subarray(sent, sent + n)));
+      sent += n; blocks++; prog(sent / data.length);
+      const r = await waitNotify(5000);
+      if (r[0] !== RESP_ACK) throw new Error(`DATA ${blocks} 拒绝 0x${hex2(r[0])}`);
+    }
+    log(`已发送 ${blocks} 块 / ${sent} 字节`);
+    await wr(fr(CMD_END, new Uint8Array([0])));
+    $('status').textContent = '刷新中…';
+    const end = Date.now() + 90000;
+    let done = null;
+    while (Date.now() < end) {
+      const n = await waitNotify(end - Date.now());
+      if (n[0] === 0 && n[1] === CMD_END) continue;
+      done = n; break;
+    }
+    if (done && done[0] === 0 && done[1] === REFRESH_OK) { log('刷新成功', 'ok'); $('status').textContent = '完成'; prog(1); }
+    else throw new Error(done ? `刷新返回 ${hexs(done)}` : '刷新超时');
+  } catch (e) { log(`上传失败: ${e.message}`, 'err'); $('status').textContent = '失败'; }
+  finally { $('btnUpload').disabled = false; }
+}
+
+async function waitForOpcode(opcode, ms) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    const v = await waitNotify(deadline - Date.now());
+    if (v.length >= 2 && v[1] === (opcode & 0xff)) return v;
+  }
+  throw new Error(`等待 0x${hex2(opcode & 0xff)} 响应超时`);
+}
+
+/* OTA：把 *.ota.bin 写到暂存区，校验收尾后重启，由 bootloader 搬运。 */
+async function otaUpload() {
+  const file = $('otaFile').files[0];
+  if (!file || !charac) { log('还没连接设备或没选固件', 'err'); return; }
+  $('btnOta').disabled = true;
+  let stage = 'BEGIN';
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    if (buf.length < 8 || buf.length > OTA_APP_SIZE)
+      throw new Error(`OTA 镜像大小 ${buf.length} 不合法`);
+    const dv = new DataView(buf.buffer);
+    const sp = dv.getUint32(0, true), reset = dv.getUint32(4, true);
+    if ((sp & 7) || sp <= 0x20000000 || sp > 0x20014000 ||
+        !(reset & 1) || reset - 1 < OTA_APP_BASE || reset - 1 >= OTA_APP_BASE + buf.length)
+      throw new Error('不是 OTA 应用镜像（请选 *.ota.bin，不要选合并镜像）');
+    if (!crypto.subtle)
+      throw new Error('当前页面不是安全上下文，无法计算 SHA-256（请用 HTTPS 打开）');
+
+    $('otaStatus').textContent = '计算 SHA-256…';
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+    q = []; waiters = [];
+    const begin = new Uint8Array(4 + 32);
+    new DataView(begin.buffer).setUint32(0, buf.length, true);
+    begin.set(digest, 4);
+    await wr(fr(CMD_OTA_BEGIN, begin));
+    let r = await waitForOpcode(CMD_OTA_BEGIN, 5000);
+    if (r[0] !== RESP_ACK) throw new Error(`OTA BEGIN 被拒绝 0x${hex2(r[0])}`);
+
+    let sent = 0;
+    stage = 'DATA';
+    const CH = 200;
+    while (sent < buf.length) {
+      const n = Math.min(CH, buf.length - sent);
+      const p = new Uint8Array(4 + n);
+      new DataView(p.buffer).setUint32(0, sent, true);
+      p.set(buf.subarray(sent, sent + n), 4);
+      await wr(fr(CMD_OTA_DATA, p));
+      r = await waitForOpcode(CMD_OTA_DATA, 5000);
+      if (r[0] !== RESP_ACK) throw new Error(`OTA DATA 在 ${sent} 被拒绝 0x${hex2(r[0])}`);
+      sent += n;
+      $('otaStatus').textContent = `上传固件中 ${Math.round(sent * 100 / buf.length)}%`;
+    }
+    stage = 'END';
+    try {
+      await wr(fr(CMD_OTA_END));
+      r = await waitForOpcode(CMD_OTA_END, 10000);
+    } catch (e) {
+      /* 0.2.2+ 会在 END 后立刻重启，BLE 写入/ACK 可能来不及返回。END 可能已经
+       * 写好了暂存头；不要误报成 OTA 失败，也不要去发 ABORT。 */
+      $('otaStatus').textContent = 'END 时连接断开；设备可能已自动重启，请重新连接查询版本';
+      log(`OTA END 时连接断开：${e.message}（若为 0.2.2+，设备可能已经重启）`, 'warn');
+      return;
+    }
+    if (r[0] !== RESP_ACK) throw new Error(`OTA END 被拒绝 0x${hex2(r[0])}`);
+    $('otaStatus').textContent = '校验通过，设备重启并切换固件…';
+    log('OTA 校验通过，正在重启设备', 'ok');
+    stage = 'REBOOT';
+    // 0.2.2+ 固件会在 END ACK 后自己重启；这个 0x000F 只是给旧固件的兜底，
+    // 写入时设备可能已经断开，不能当成 OTA 失败。
+    try { await wr(fr(CMD_REBOOT)); } catch (_) { }
+  } catch (e) {
+    log(`OTA 失败 (${stage}): ${e.message}`, 'err');
+    try { await wr(fr(CMD_OTA_ABORT)); } catch (_) { }
+  } finally {
+    $('btnOta').disabled = false;
+  }
+}
+
+async function rebootTag() {
+  if (!charac) { log('还没连接设备', 'err'); return; }
+  $('btnReboot').disabled = true;
+  try {
+    await wr(fr(CMD_REBOOT));
+    $('otaStatus').textContent = '已发送重启命令，等待设备重新广播…';
+    log('已发送重启命令 0x000F', 'ok');
+  } catch (e) {
+    /* 设备可能已经复位，写操作失败是正常的 */
+    log(`重启命令: ${e.message}`, 'warn');
+  } finally {
+    setTimeout(() => { if (charac && device && device.gatt.connected) $('btnReboot').disabled = false; }, 1000);
+  }
+}
+
+$('file').addEventListener('change', () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => {
+    img = im;
+    log(`已载入 ${f.name} (${im.naturalWidth}×${im.naturalHeight})`);
+    $('btnConvert').disabled = false;
+    convert();
+  };
+  im.onerror = () => log('图片解码失败（换 png/jpg 试试）', 'err');
+  im.src = url;
+});
+
+async function syncTime() {
+  if (!charac) { log('还没连接设备', 'err'); return; }
+  const d = new Date();
+  const buf = new Uint8Array(10);
+  buf[0] = d.getFullYear() & 0xff; buf[1] = (d.getFullYear() >> 8) & 0xff;
+  buf[2] = d.getMonth() + 1; buf[3] = d.getDate();
+  buf[4] = d.getHours(); buf[5] = d.getMinutes(); buf[6] = d.getSeconds();
+  buf[7] = d.getDay(); buf[8] = 0; buf[9] = 0;
+  try {
+    q = []; waiters = [];
+    await wr(fr(0x00A0, buf));
+    const r = await waitNotify(3000);
+    if (r[0] !== 0) throw new Error(`拒绝 0x${hex2(r[0])}`);
+    log(`时间已同步：${d.toLocaleString()}`, 'ok');
+  } catch (e) { log(`对时失败: ${e.message}`, 'err'); }
+}
+
+async function setMode(mode) {
+  if (!charac) { log('还没连接设备', 'err'); return; }
+  try {
+    q = []; waiters = [];
+    await wr(fr(0x00A2, new Uint8Array([mode])));
+    const r = await waitNotify(3000);
+    if (r[0] !== 0) throw new Error(`拒绝 0x${hex2(r[0])}`);
+    log(mode ? '已切换到日历（设备约 15 秒刷完）' : '已切换到图片模式', 'ok');
+  } catch (e) { log(`切换失败: ${e.message}`, 'err'); }
+}
+
+/* ---------- LED ---------- */
+function ledColorByte() {
+  const r = +$('ledR').value, g = +$('ledG').value, b = +$('ledB').value;
+  return ((r & 7) << 5) | ((g & 7) << 2) | (b & 3);
+}
+function ledSwatch() {
+  const r = Math.round(+$('ledR').value / 7 * 255);
+  const g = Math.round(+$('ledG').value / 7 * 255);
+  const b = Math.round(+$('ledB').value / 3 * 255);
+  $('ledSwatch').style.background = `rgb(${r},${g},${b})`;
+}
+async function ledSend(kind) {
+  if (!charac) { log('还没连接设备', 'err'); return; }
+  const bright = Math.max(1, Math.min(16, +$('ledBright').value));
+  const color = ledColorByte();
+  const pat = new Uint8Array(12);
+  pat[0] = ((bright - 1) << 4);
+  if (kind === 'off') {
+    pat[0] = 0;
+  } else if (kind === 'solid') {
+    pat[0] |= 1;
+    pat[1] = color; pat[2] = 0x0f;
+    pat[10] = 255;
+  } else {
+    pat[0] |= 1;
+    pat[1] = color; pat[2] = 0x3f;
+    pat[10] = 255;
+  }
+  try {
+    q = []; waiters = [];
+    await wr(fr(0x0073, new Uint8Array([0, ...pat])));
+    const r = await waitNotify(3000);
+    if (r[0] !== 0) throw new Error(`LED 拒绝 0x${hex2(r[0])}`);
+    log(`LED ${kind === 'off' ? '关闭' : kind === 'solid' ? '常亮' : '闪烁'} 已发送`, 'ok');
+  } catch (e) { log(`LED 失败: ${e.message}`, 'err'); }
+}
+
+/* ---------- 文字 ---------- */
+function makeTextImage() {
+  const text = $('txtInput').value;
+  if (!text.trim()) { log('先输入文字', 'err'); return; }
+  const size0 = +$('txtSize').value;
+  const bold = $('txtBold').checked ? 'bold ' : '';
+  const family = $('txtFont').value;
+  const color = $('txtColor').value;
+  const align = $('txtAlign').value;
+  const land = $('txtOrient').value === 'land';
+
+  // 屏幕正立：先在 250x122 的横版画布排版，再转置成 122x250 的协议图
+  const LW = 250, LH = 122;
+  const cw = land ? LW : W, ch = land ? LH : H;
+
+  const tmp = document.createElement('canvas');
+  tmp.width = cw; tmp.height = ch;
+  const g = tmp.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, cw, ch);
+
+  const maxW = cw - 6;
+  let size = size0;
+  let lines;
+  // 自适应字号 + 自动换行（中文按字断行，英文按空格优先）
+  for (;;) {
+    g.font = `${bold}${size}px ${family}`;
+    lines = [];
+    for (const para of text.split('\n')) {
+      let line = '';
+      const tokens = para.match(/[A-Za-z0-9]+|./gu) || [];
+      for (const tk of tokens) {
+        const test = line + tk;
+        if (line && g.measureText(test).width > maxW) { lines.push(line); line = tk; }
+        else line = test;
+      }
+      lines.push(line);
+    }
+    const widest = Math.max(...lines.map(l => g.measureText(l).width));
+    const totalH = lines.length * Math.round(size * 1.25);
+    if ((widest <= maxW && totalH <= ch - 4) || size <= 8) break;
+    size -= 1;
+  }
+
+  const lh = Math.round(size * 1.25);
+  const x = align === 'left' ? 3 : align === 'right' ? cw - 3 : cw / 2;
+  let y = ch / 2 - (lines.length - 1) * lh / 2;
+  g.fillStyle = color;
+  g.textBaseline = 'middle';
+  g.textAlign = align;
+  for (const line of lines) { g.fillText(line, x, y); y += lh; }
+
+  if (land) {
+    // 转置：横版 (x,y) -> 协议图 (row=x, col=y)
+    const src = g.getImageData(0, 0, LW, LH).data;
+    const outC = document.createElement('canvas');
+    outC.width = W; outC.height = H;
+    const octx = outC.getContext('2d');
+    const imgData = octx.createImageData(W, H);
+    for (let y2 = 0; y2 < H; y2++) {
+      for (let x2 = 0; x2 < W; x2++) {
+        const s = (x2 * LW + (249 - y2)) * 4;   // 固件把 row 映射到 x=249-row
+        const d = (y2 * W + x2) * 4;       // 竖版：row=y2, col=x2 -> index=row*W+col
+        imgData.data[d] = src[s];
+        imgData.data[d + 1] = src[s + 1];
+        imgData.data[d + 2] = src[s + 2];
+        imgData.data[d + 3] = 255;
+      }
+    }
+    octx.putImageData(imgData, 0, 0);
+    img = outC;
+    $('rotate').value = '0';               // 已按屏幕方向排好，别再旋转
+  } else {
+    img = tmp;
+  }
+
+  log(`文字图片已生成（${lines.length} 行，字号 ${size}${land ? '，横排' : '，竖排'}）`);
+  $('btnConvert').disabled = false;
+  convert();
+}
+
+/* ---------- 事件 ---------- */
+$('file').addEventListener('change', () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => {
+    img = im;
+    log(`已载入 ${f.name} (${im.naturalWidth}×${im.naturalHeight})`);
+    $('btnConvert').disabled = false;
+    convert();
+  };
+  im.onerror = () => log('图片解码失败（换 png/jpg 试试）', 'err');
+  im.src = url;
+});
+if (TARGET) {
+  $('btnConnect').textContent = `连接 ${TARGET}`;
+  log(`NFC 指定设备 ${TARGET}，点“连接”即可（只会列出这一台）`, 'ok');
+}
+$('btnConnect').addEventListener('click', connect);
+$('btnLedSolid').addEventListener('click', () => ledSend('solid'));
+$('btnLedBlink').addEventListener('click', () => ledSend('blink'));
+$('btnLedOff').addEventListener('click', () => ledSend('off'));
+$('btnText').addEventListener('click', makeTextImage);
+for (const id of ['ledR', 'ledG', 'ledB']) $(id).addEventListener('input', ledSwatch);
+$('txtSize').addEventListener('input', () => $('txtSizeVal').textContent = $('txtSize').value);
+ledSwatch();
+$('btnVersion').addEventListener('click', version);
+$('btnSync').addEventListener('click', syncTime);
+$('btnCal').addEventListener('click', async () => { await syncTime(); await setMode(1); });
+$('btnImg').addEventListener('click', () => setMode(0));
+$('btnHome').addEventListener('click', () => setMode(3));
+$('btnClear').addEventListener('click', clearImage);
+
+/* 清除 flash 里存的图片：只有 2.13" 有存储区，4.2" 固件会直接拒绝 */
+async function clearImage() {
+  if (!charac) { log('还没连接设备', 'err'); return; }
+  if (MODEL !== '21') { log('清除图片只支持 2.13 寸（本机没有图片存储区）', 'err'); return; }
+  if (!confirm('确定清除设备里保存的图片？清除后开机只会显示二维码页。')) return;
+  try {
+    q = []; waiters = [];
+    await wr(fr(0x00A5));
+    const r = await waitNotify(5000);
+    if (r[0] !== 0) throw new Error(`拒绝 0x${hex2(r[0])}`);
+    log('已清除设备内的图片', 'ok');
+  } catch (e) { log(`清除失败: ${e.message}`, 'err'); }
+}
+$('btnConvert').addEventListener('click', convert);
+$('btnUpload').addEventListener('click', upload);
+$('btnOta').addEventListener('click', otaUpload);
+$('btnReboot').addEventListener('click', rebootTag);
+$('otaFile').addEventListener('change', () => {
+  const f = $('otaFile').files[0];
+  $('otaStatus').textContent = f ? `${f.name} (${f.size} bytes)` : '';
+  $('btnOta').disabled = !f || !charac;
+});
+for (const id of ['fit','rotate','dither','invert','brightness','contrast','saturation']) {
+  $(id).addEventListener('input', () => {
+    $('bv').textContent = $('brightness').value;
+    $('cv').textContent = $('contrast').value;
+    $('sv').textContent = $('saturation').value;
+    if (img) convert();
+  });
+}
+log('就绪：连接 → 选图（自动转换）→ 上传。');
+</script>
+</body>
+</html>

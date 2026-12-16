@@ -1,0 +1,244 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth_confirm": {
+        "title": "添加 OpenDisplay ZK 价签",
+        "description": "要添加 **{name}**（{address}），屏幕布局为 {model} 吗？"
+      },
+      "model": {
+        "title": "选择屏幕型号",
+        "description": "**{name}** 的广播名称里没有型号信息，请手动选择屏幕尺寸。",
+        "data": {
+          "model": "屏幕布局"
+        }
+      },
+      "user": {
+        "title": "添加 OpenDisplay ZK 价签",
+        "description": "输入价签的蓝牙地址。\n\n当前能看到的 OpenDisplay ZK 价签：{visible}",
+        "data": {
+          "address": "蓝牙地址",
+          "name": "名称（可选）",
+          "model": "屏幕布局"
+        }
+      }
+    },
+    "error": {
+      "not_found": "当前看不到这个地址。价签要在范围内并正在广播；请检查蓝牙适配器或 ESPHome 代理是否在线，然后从上面列出的地址里选一个。",
+      "invalid_address": "请输入形如 AA:BB:CC:DD:EE:FF 的蓝牙地址。"
+    },
+    "abort": {
+      "already_configured": "这个价签已经添加过了。",
+      "no_devices_found": "没有发现 OpenDisplay ZK 价签。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "OpenDisplay ZK 选项",
+        "description": "屏幕型号、自动对时间隔和 LED 默认值。",
+        "data": {
+          "model": "屏幕布局",
+          "time_sync_hours": "自动对时间隔（小时，0 = 关闭）",
+          "led_color": "LED 默认颜色",
+          "led_brightness": "LED 默认亮度（1-16）",
+          "font_path": "文字渲染用的字体文件（可选，例如 /config/fonts/NotoSansSC.ttf）"
+        }
+      }
+    }
+  },
+  "selector": {
+    "fit": {
+      "options": {
+        "contain": "完整显示（留白）",
+        "cover": "填满（裁剪）",
+        "stretch": "拉伸"
+      }
+    },
+    "dither": {
+      "options": {
+        "none": "不对黑",
+        "ordered": "有序抖动（Bayer 4x4）",
+        "floyd-steinberg": "Floyd-Steinberg",
+        "burkes": "Burkes",
+        "atkinson": "Atkinson",
+        "stucki": "Stucki"
+      }
+    },
+    "page": {
+      "options": {
+        "image": "图片",
+        "calendar": "日历",
+        "home": "首页（启动页）",
+        "ruler": "刻度测试页"
+      }
+    },
+    "led_mode": {
+      "options": {
+        "solid": "常亮",
+        "blink": "闪烁",
+        "off": "关闭"
+      }
+    },
+    "ink": {
+      "options": {
+        "black": "黑",
+        "white": "白",
+        "red": "红",
+        "yellow": "黄"
+      }
+    },
+    "background": {
+      "options": {
+        "auto": "自动",
+        "white": "白底",
+        "black": "黑底"
+      }
+    },
+    "align": {
+      "options": {
+        "left": "左对齐",
+        "center": "居中",
+        "right": "右对齐"
+      }
+    },
+    "valign": {
+      "options": {
+        "top": "顶部",
+        "middle": "居中",
+        "bottom": "底部"
+      }
+    },
+    "orientation": {
+      "options": {
+        "landscape": "横排（屏幕正立）",
+        "portrait": "竖排（侧向）"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "page": {
+        "name": "显示页面",
+        "state": {
+          "image": "图片",
+          "calendar": "日历",
+          "home": "首页（启动页）",
+          "ruler": "刻度测试页"
+        }
+      }
+    },
+    "button": {
+      "sync_time": {
+        "name": "校准时间"
+      },
+      "home_page": {
+        "name": "显示首页"
+      },
+      "clear_image": {
+        "name": "清除已存图片"
+      }
+    },
+    "light": {
+      "led": {
+        "name": "状态指示灯"
+      }
+    },
+    "image": {
+      "content": {
+        "name": "当前画面"
+      }
+    },
+    "sensor": {
+      "firmware_version": {
+        "name": "固件版本"
+      },
+      "rssi": {
+        "name": "信号强度"
+      },
+      "last_time_sync": {
+        "name": "上次校准时间"
+      },
+      "last_upload": {
+        "name": "上次传图"
+      }
+    }
+  },
+  "exceptions": {
+    "not_advertising": {
+      "message": "价签没有在广播，请让它靠近蓝牙适配器或代理。"
+    },
+    "connect_timeout": {
+      "message": "连接价签超时。"
+    },
+    "connect_failed": {
+      "message": "无法连接价签：{error}"
+    },
+    "write_timeout": {
+      "message": "价签未及时接收指令。"
+    },
+    "write_failed": {
+      "message": "写入价签失败：{error}"
+    },
+    "notify_failed": {
+      "message": "无法订阅价签通知：{error}"
+    },
+    "characteristic_not_found": {
+      "message": "价签上没有 OpenDisplay ZK 的 0x2446 特征值。"
+    },
+    "response_timeout": {
+      "message": "价签没有回应这条指令。"
+    },
+    "auth_required": {
+      "message": "固件要求加密会话，本集成暂不支持。"
+    },
+    "command_rejected": {
+      "message": "价签拒绝了指令 {opcode}（错误 {error}）。"
+    },
+    "panel_busy": {
+      "message": "屏幕还在刷新，请几秒后重试。"
+    },
+    "led_busy": {
+      "message": "屏幕刷新期间不能改变 LED。"
+    },
+    "refresh_timeout": {
+      "message": "价签报告屏幕刷新超时。"
+    },
+    "refresh_failed": {
+      "message": "价签报告屏幕刷新失败。"
+    },
+    "media_download_error": {
+      "message": "下载图片失败：{error}"
+    },
+    "media_resolve_error": {
+      "message": "无法解析媒体项目：{error}"
+    },
+    "media_snapshot_error": {
+      "message": "无法从实体获取快照：{error}"
+    },
+    "invalid_media": {
+      "message": "图片字段里没有可用的媒体项目。"
+    },
+    "device_not_found": {
+      "message": "设备 {device_id} 不是 OpenDisplay ZK 价签。"
+    },
+    "entry_not_loaded": {
+      "message": "{address} 的配置条目尚未加载。"
+    },
+    "text_empty": {
+      "message": "文字为空。"
+    },
+    "font_required": {
+      "message": "没有找到包含这些字符的字体。已扫描：{dirs}。请把 .ttf/.ttc 放到 /config/fonts（或集成目录下的 fonts/）后重试，或用 font 参数直接指定字体文件。"
+    },
+    "font_not_found": {
+      "message": "字体文件 {path} 不存在或无法读取。"
+    },
+    "invalid_text_option": {
+      "message": "文字参数无效：{option}。"
+    },
+    "text_not_rendered": {
+      "message": "试过 {fonts}，但没有一个能画出这段文字。请把普通 .ttf/.ttc 放到 /config/fonts（已扫描：{dirs}），或用 font 参数指定。也可以调用 opendisplay_zk.list_fonts（带上文字）看 HA 到底发现了哪些字体。"
+    }
+  }
+}

@@ -4,8 +4,13 @@ __pycache__/
 *.elf
 *.map
 *.log
+/.venv/
+/.pytest_cache/
 /targets/om6626/.deps/
-/targets/om6626/build/
+# Keep the OTA release catalog (used by tools/batch_ota.py and docs/ota.md),
+# but ignore the normal per-variant build directories.
+/targets/om6626/build/board21/
+/targets/om6626/build/board42/
 /targets/om6626_42/.deps/
 /targets/om6626_42/build/
 /.work/
@@ -15,3 +20,4 @@ __pycache__/
 /images/
 /dist/
 /tools/ram-flash.bin
+/.toolchain/xpack-arm-none-eabi-gcc-*/

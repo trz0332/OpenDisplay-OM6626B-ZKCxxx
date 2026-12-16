@@ -1,0 +1,244 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth_confirm": {
+        "title": "Add OpenDisplay ZK tag",
+        "description": "Do you want to add **{name}** ({address}) with the {model} panel layout?"
+      },
+      "model": {
+        "title": "Select the panel",
+        "description": "The advertised name of **{name}** does not contain the panel size, so pick it manually.",
+        "data": {
+          "model": "Panel layout"
+        }
+      },
+      "user": {
+        "title": "Add OpenDisplay ZK tag",
+        "description": "Enter the Bluetooth address of the tag.\n\nCurrently visible OpenDisplay ZK tags: {visible}",
+        "data": {
+          "address": "Bluetooth address",
+          "name": "Name (optional)",
+          "model": "Panel layout"
+        }
+      }
+    },
+    "error": {
+      "not_found": "That address is not currently visible. The tag must be in range and advertising; check the Bluetooth adapter or ESPHome proxy, then pick an address from the list above.",
+      "invalid_address": "Enter a Bluetooth address such as AA:BB:CC:DD:EE:FF."
+    },
+    "abort": {
+      "already_configured": "This tag is already configured.",
+      "no_devices_found": "No OpenDisplay ZK tag was discovered."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "OpenDisplay ZK options",
+        "description": "Panel size, automatic clock calibration and the LED defaults.",
+        "data": {
+          "model": "Panel layout",
+          "time_sync_hours": "Clock calibration interval (hours, 0 = off)",
+          "led_color": "Default LED colour",
+          "led_brightness": "Default LED brightness (1-16)",
+          "font_path": "Font file for text rendering (optional, e.g. /config/fonts/NotoSansSC.ttf)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "fit": {
+      "options": {
+        "contain": "Contain (letterbox)",
+        "cover": "Cover (crop)",
+        "stretch": "Stretch"
+      }
+    },
+    "dither": {
+      "options": {
+        "none": "None",
+        "ordered": "Ordered (Bayer 4x4)",
+        "floyd-steinberg": "Floyd-Steinberg",
+        "burkes": "Burkes",
+        "atkinson": "Atkinson",
+        "stucki": "Stucki"
+      }
+    },
+    "page": {
+      "options": {
+        "image": "Picture",
+        "calendar": "Calendar",
+        "home": "Boot page",
+        "ruler": "Ruler test page"
+      }
+    },
+    "led_mode": {
+      "options": {
+        "solid": "Steady",
+        "blink": "Blinking",
+        "off": "Off"
+      }
+    },
+    "ink": {
+      "options": {
+        "black": "Black",
+        "white": "White",
+        "red": "Red",
+        "yellow": "Yellow"
+      }
+    },
+    "background": {
+      "options": {
+        "auto": "Auto",
+        "white": "White",
+        "black": "Black"
+      }
+    },
+    "align": {
+      "options": {
+        "left": "Left",
+        "center": "Center",
+        "right": "Right"
+      }
+    },
+    "valign": {
+      "options": {
+        "top": "Top",
+        "middle": "Middle",
+        "bottom": "Bottom"
+      }
+    },
+    "orientation": {
+      "options": {
+        "landscape": "Landscape (upright)",
+        "portrait": "Portrait (sideways)"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "page": {
+        "name": "Page",
+        "state": {
+          "image": "Picture",
+          "calendar": "Calendar",
+          "home": "Boot page",
+          "ruler": "Ruler test page"
+        }
+      }
+    },
+    "button": {
+      "sync_time": {
+        "name": "Calibrate clock"
+      },
+      "home_page": {
+        "name": "Show boot page"
+      },
+      "clear_image": {
+        "name": "Erase stored picture"
+      }
+    },
+    "light": {
+      "led": {
+        "name": "Status LED"
+      }
+    },
+    "image": {
+      "content": {
+        "name": "Current picture"
+      }
+    },
+    "sensor": {
+      "firmware_version": {
+        "name": "Firmware"
+      },
+      "rssi": {
+        "name": "Signal strength"
+      },
+      "last_time_sync": {
+        "name": "Last clock calibration"
+      },
+      "last_upload": {
+        "name": "Last picture upload"
+      }
+    }
+  },
+  "exceptions": {
+    "not_advertising": {
+      "message": "The tag is not advertising; move it closer to a Bluetooth adapter or proxy."
+    },
+    "connect_timeout": {
+      "message": "Timed out while connecting to the tag."
+    },
+    "connect_failed": {
+      "message": "Could not connect to the tag: {error}"
+    },
+    "write_timeout": {
+      "message": "The tag did not accept the command in time."
+    },
+    "write_failed": {
+      "message": "Writing to the tag failed: {error}"
+    },
+    "notify_failed": {
+      "message": "Could not subscribe to the tag notifications: {error}"
+    },
+    "characteristic_not_found": {
+      "message": "The tag does not expose the OpenDisplay ZK 0x2446 characteristic."
+    },
+    "response_timeout": {
+      "message": "The tag did not answer the command."
+    },
+    "auth_required": {
+      "message": "The firmware requires an encrypted session, which this integration does not support."
+    },
+    "command_rejected": {
+      "message": "The tag rejected command {opcode} (error {error})."
+    },
+    "panel_busy": {
+      "message": "The panel is still refreshing; try again in a few seconds."
+    },
+    "led_busy": {
+      "message": "The LED cannot be changed while the panel is refreshing."
+    },
+    "refresh_timeout": {
+      "message": "The tag reported that the panel refresh timed out."
+    },
+    "refresh_failed": {
+      "message": "The tag reported a failed panel refresh."
+    },
+    "media_download_error": {
+      "message": "Could not download the image: {error}"
+    },
+    "media_resolve_error": {
+      "message": "Could not resolve the media item: {error}"
+    },
+    "media_snapshot_error": {
+      "message": "Could not take a snapshot from the entity: {error}"
+    },
+    "invalid_media": {
+      "message": "The image field does not contain a usable media item."
+    },
+    "device_not_found": {
+      "message": "Device {device_id} is not an OpenDisplay ZK tag."
+    },
+    "entry_not_loaded": {
+      "message": "The configuration entry for {address} is not loaded."
+    },
+    "text_empty": {
+      "message": "The text is empty."
+    },
+    "font_required": {
+      "message": "No font that contains these characters was found. Scanned: {dirs}. Copy a .ttf/.ttc into /config/fonts (or the integration's fonts/ directory) and retry, or pass the file with the font option."
+    },
+    "font_not_found": {
+      "message": "Font file {path} does not exist or cannot be read."
+    },
+    "invalid_text_option": {
+      "message": "Invalid text option: {option}."
+    },
+    "text_not_rendered": {
+      "message": "Tried {fonts} but none of them drew anything for this text. Put a normal .ttf/.ttc into /config/fonts (scanned: {dirs}) or pass a font file explicitly. Call opendisplay_zk.list_fonts with your text to see what Home Assistant found."
+    }
+  }
+}

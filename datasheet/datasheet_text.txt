@@ -1,0 +1,1176 @@
+===== PAGE 1 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+ 
+ 
+www.onmicro.com.cn   
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+OM6626 
+Bluetooth Low Energy Compliant & 2.4-GHz Proprietary  
+System-on-Chip 
+V0.6 
+Datasheet 
+                                                 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+===== PAGE 2 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 1/32 
+Table of Contents 
+ 
+Table of Contents ............................................................................................................ 1 
+Version History ................................................................................................................ 3 
+1. Overview .................................................................................................................. 4 
+1.1. Description..................................................................................................... 4 
+1.2. Features ........................................................................................................ 4 
+1.3. System Function Block Diagram .................................................................... 6 
+1.4. Applications ................................................................................................... 6 
+2. Pinout....................................................................................................................... 7 
+2.1. Pin Diagram ................................................................................................... 7 
+2.2. Pin Description............................................................................................... 9 
+3. Recommended Operation Conditions ..................................................................... 12 
+3.1. Absolute Maximum Ratings ......................................................................... 12 
+3.2. Normal Operating Conditions ....................................................................... 12 
+3.3. ESD Characteristic....................................................................................... 12 
+4. PMU ....................................................................................................................... 13 
+4.1. Power Management ..................................................................................... 13 
+4.2. DC-DC Converter ........................................................................................ 15 
+4.3. Digital LDO .................................................................................................. 15 
+4.4. POR ............................................................................................................ 15 
+4.5. Power Fail Comparator/BOR........................................................................ 16 
+4.6. Current Consumption ................................................................................... 16 
+5. Clock ...................................................................................................................... 17 
+5.1. Introduction .................................................................................................. 17 
+5.2. Main Features .............................................................................................. 17 
+5.3. Electrical Specification ................................................................................. 17 
+6. Communication Subsystem .................................................................................... 18 
+6.1. Supported Features ..................................................................................... 18 
+6.2. Radio Transceiver ........................................................................................ 18 
+6.3. Bluetooth Baseband Unit ............................................................................. 19 
+6.4. Performance ................................................................................................ 20 
+7. GPADC .................................................................................................................. 22 
+7.1. Introduction .................................................................................................. 22 
+7.2. Main Feature ............................................................................................... 22 
+7.3. Function Description .................................................................................... 22 
+7.4. Electrical Specification ................................................................................. 22 
+8. Package Information .............................................................................................. 24 
+8.1. LGA28 ......................................................................................................... 24 
+8.2. QFN32 ......................................................................................................... 25 
+9. Ordering Information .............................................................................................. 26 
+10. Tape and Reel Information............................................................................... 27 
+10.1. Tape Orientation ....................................................................................... 27 
+===== PAGE 3 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 2/32 
+10.2. Tape and Reel Dimensions ....................................................................... 27 
+11. Glossary and Abbreviations ............................................................................. 29 
+12. Declaration of No Harmful Substances ............................................................ 30 
+ 
+  
+===== PAGE 4 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 3/32 
+Version History 
+Version Revision Date Author Reviewer 
+V0.0 Initial version 2023/11/29 QinRui  
+V0.1 Update Power consumption and GPADC electrical specification 2023/12/09 QinRui  
+V0.2 Update the name of OM6626 2023/12/25 Sdw QinRui 
+V0.3 
+Change the order of OM626A and 
+OM6626B 2024/1/2 Sdw QinRui 
+V0.4 Update the describe of 2.2 Note1 2024/1/5 Sdw QinRui 
+V0.5 
+Update the table 4.6 ,table 8.1 and 
+figure 8.1 2024/1/11 Sdw QinRui 
+V0.6 
+Change the pin definition of 
+OM6626A 2024/3/5 Sdw QinRui 
+  
+===== PAGE 5 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 4/32 
+1. Overview 
+1.1. Description 
+The OM6626 is a power-optimized true system-on-chip (SOC) solution for both Bluetooth 
+low energy and proprietary 2.4GHz applications. It integrates a high performance and low 
+power RF transceiver with Bluetooth base band and rich peripheral IO extension. OM6626 
+also integrates power management unit (PMU) to provide high-efficient power 
+management. It targets 2.4GHz Bluetooth low energy systems, proprietary 2.4GHz 
+systems, Human-Interface Devices (keyboard, mouse, and remote control), sports and 
+leisure equipment, mobile phone accessories and consumer electronics. 
+OM6626 on-chip Bluetooth system compatible with version 5.3. 
+The chip integrates up to 64MHz high-performance MCU, DMA, GPIO, SPI, UART, Timer, 
+Watchdog, supports 32MHz external crystal, integrates multi-purpose max 12-bit ADC. 
+The OM6626 integrates on chip 80K SRAM, 256-bit EFUSE and supports user defined 
+IDE system on chip SFLASH MCU development and JTAG software upgrade. 
+1.2. Features 
+• RF transceiver 
+• -99dBm sensitivity @ 1Mbps GFSK 
+• -96dBm sensitivity @ 2Mbps GFSK 
+• TX Power -30 to +10dBm 
+• AGC (Auto Gain Control) 
+• RSSI (1dB Resolution) 
+• CPU and debug interface 
+• ARM® Cortex™-M4, max 64MHz 
+• SWD interface 
+• Memory 
+• EFUSE: 256-bit 
+• SRAM: 80KB 
+• Serial Flash: 1MB 
+• I-Cache RAM: 8KB 
+• Clocks 
+• 32MHz & 32.768kHz crystal oscillators 
+• 32MHz & 32.768kHz RC oscillators 
+• Link Controller 
+• BT 5.3 LE PHY, link controller 
+• Proprietary 2.4-GHz link controller 
+• Power Management 
+• Single power supply voltage: 1.71V ~ 3.6V 
+• 3.4mA peak current in RX 
+• 4.2mA peak current in TX (0dBm) 
+===== PAGE 6 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 5/32 
+• 1.2uA in sleep mode (with 16K RAM retention, 32KHz RC) 
+• Integrated DCDC BUCK Converter 
+• Software 
+• Compatible with Bluetooth 5.3 
+• Supported data rates: 1Mbps, 2Mbps (BLE) 
+• Multiple configurable air data rate from 25Kbps to 2Mbps (2.4G) 
+• Supports mesh network 
+• Sample applications and profiles 
+• Supports OTA 
+• Peripherals 
+• Up to 25 General Purpose I/O pins 
+• 8 x DMA 
+• 2 x UART 
+• 1 x I2C interface (master only) 
+• 2 x SPI interface 
+• 1 x 16-bit Timer/Counter with 4 Compare/Capture/PWM channels 
+• 2 x 16-bit Timer/Counter with 4 Compare/PWM channels (These two timers can 
+combine to one 32-bit PWM timer) 
+• 1 x 32-bit Real Time Counter with 3 Compare channels 
+• 1 x 16-bit Low Energy Timer with 2 Compare/PWM channels 
+• 1 x Watchdog Timer 
+• 8 channels single-end 12-bit GPADC, up to 333.3ksps (precision and sample rate 
+can be configured) 
+• Security 
+• AES HW encryption 
+• Support AES-256/AES-128 key 
+• HW Random Number Generator 
+• Package and Work Environment 
+• OM6626A: LGA28 3x3mm 
+• OM6626B: QFN32 4x4mm 
+• -40 ℃ ~ +85 ℃ 
+  
+===== PAGE 7 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 6/32 
+1.3. System Function Block Diagram 
+OM6626 is a low power Bluetooth wireless transceiver chip. The chip integrates Bluetooth 
+base band, PHY and proprietary 2.4GHz protocol. The MCU accesses system hardware 
+resource by AHB bus, RAM, DMA, SFLASH, GPIO exchange data through AHB bus, and 
+all other peripheral is accessed through AHB to APB Bridge and APB bus. 
+Cortex M4
+I-Cache RAM 8KB
+2-WAY ASSOCIATIVE
+CACHE CONTROLLER
+QUAD-SPI
+FLASH CTRL DMA
+SWD
+AHB
+RAM MAC
+(BLE5.3)
+(AES-128 CCM)
+Radio 
+Transceiver 
+2.4GHz
+APB
+DMA 
+CONTROLLER
+8 CHANNELS
+UART
+SPI
+PERIPHERALS
+GPADC
+TIMER
+Watchdog
+TIMERS
+GPIO MULTIPLEXING
+XTAL 32MHz
+RC 32MHz RC 32KHz
+Clocking
+BOR & POR
+Retention LDO
+RADIO & Analog LDOs
+PMU
+EFUSE
+BUCK DCDC
+I2C
+XTAL 32KHz
+RTC
+ 
+Figure 1.1 Block Diagram 
+1.4. Applications 
+The OM6626 integrated circuit has a fully integrated radio transceiver and base band 
+processor for Bluetooth® Smart. It can be used as an application processor as well as a 
+data pump in fully hosted systems. 
+OM6626
+ 
+Figure 1.2 Applications 
+===== PAGE 8 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 7/32 
+2. Pinout 
+2.1. Pin Diagram 
+The OM6626A is a 3mmx3mm LGA28 package. The chip pin definition is as below: 
+ 
+1
+2
+3
+4
+5
+8
+9
+10
+11
+12
+21
+19
+20
+18
+17
+22
+23
+24
+25
+GPIO08/ADC04
+GPIO03/ADC02
+GPIO02/ADC01
+XTAL32M_N
+XTAL32M_P
+RF
+GPIO22
+GPIO21
+GPIO06/UART_RX
+GPIO05/UART_TX
+GPIO10
+GPIO09
+VCC
+SW
+VDD1P2
+DVDD
+OM6626A
+XXXXXXXX
+XXXXXXX
+6
+GPIO13/RESET
+7
+GPIO25/XTAL32K_P
+GPIO24/XTAL32K_N
+13
+GPIO04/BOOT
+14
+GPIO01/SWDIO
+GPIO00/SWCLK
+16
+15 GPIO19
+GPIO20
+27
+26
+NC
+28
+GPIO07/ADC03
+GPIO23
+DVSS
+ 
+Figure 2.1 OM6626A chip pin definition 
+ 
+Note: The OM6626A has a pin in each corner (bottom view). Those pins are connected to 
+the chip’s EPAD (Pin29) internally. 
+ 
+ 
+===== PAGE 9 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 8/32 
+ 
+The OM6626B is a 4mmx4mm QFN32 package. The chip pin definition is as below: 
+1
+2
+3
+4
+5
+9
+10
+11
+12
+13
+24
+22
+23
+21
+20
+25
+26
+27
+28
+29
+GPIO08/ADC04
+GPIO03/ADC02
+GPIO02/ADC01
+XTAL32M_N
+XTAL32M_P
+RF
+GPIO22
+GPIO21
+GPIO06/UART_RX
+GPIO05/UART_TX
+GPIO10
+GPIO09
+GPIO17
+GPIO16
+VCC
+SW
+VDD1P2
+DVDD
+GPIO15/ADC08
+GPIO14/ADC07
+OM6626B
+XXXXXXXX
+XXXXXXX
+6GPIO13/Reset
+7GPIO25/XTAL32K_P
+8GPIO24/XTAL32K_N
+14GPIO04/BOOT
+15GPIO01/SWDIO
+16GPIO00/SWCLK
+19 GPIO18
+18 GPIO19
+17 GPIO20
+31 GPIO11/ADC05
+30 GPIO12/ADC06
+32 GPIO07/ADC03
+ 
+Figure 2.2 OM6626B chip pin definition 
+Note: The OM6626B has a pin in each corner (bottom view). Those pins are connected to 
+the chip’s EPAD (Pin33) internally. 
+  
+===== PAGE 10 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 9/32 
+2.2. Pin Description 
+Name Pin Type Description Note 
+XTAL32M_P 1 Analog 32M crystal oscillator P input  
+GPIO25/ 
+XTAL32K_P 2 Digital/Analo g Digital GPIO/32.768K crystal oscillator P input Note 1 
+GPIO24/ 
+XTAL32K_N 
+3 Digital/Analo g Digital GPIO/32.768K crystal oscillator N input Note 1 
+NC 4 NC NC  
+RF 5 Analog RF input/output  
+GPIO23 6 Digital Digital GPIO Note 1 
+GPIO22 7 Digital Digital GPIO Note 1 
+GPIO21 8 Digital Digital GPIO Note 1 
+GPIO06/UART_R
+X 9 Digital Digital GPIO/UART_RX Note 1 
+GPIO05/UART_T
+X 10 Digital Digital GPIO/UART_TX Note 1 
+GPIO04/BOOT 11 Digital Digital GPIO/BOOT Note 1 
+GPIO01/SWDIO 12 Digital Digital GPIO/SWDIO Note 1 
+GPIO00/SWCLK 13 Digital Digital GPIO/SWCLK Note 1 
+GPIO20 14 Digital Digital GPIO Note 1 
+GPIO19 15 Digital Digital GPIO Note 1 
+GPIO10 16 Digital Digital GPIO Note 1 
+GPIO09 17 Digital Digital GPIO Note 1 
+VCC 18 Power Power supply  
+SW 19 Analog DCDC output connected to external inductance  
+DVSS 20 Power Ground for digital  
+VDD1P2 21 Power Internal DCDC/LDO generated power supply  
+DVDD 22 Power Internal LDO generated power supply for digital core  
+GPIO07/ADC03 23 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO08/ADC04 24 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO03/ADC02 25 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO02/ADC01 26 Digital/Analo Digital GPIO/GPADC Note 1 
+===== PAGE 11 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 10/32 
+g 
+GPIO13/Reset 27 Digital Digital GPIO/Reset Note 1/ 
+(**) 
+XTAL32M_N 28 Analog 32M crystal oscillator N input  
+Table 2.1 OM6626A pin definition 
+Name Pin Type Description Note 
+GPIO08/ADC04 1 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO03/ADC02 2 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO02/ADC01 3 Digital/Analo g Digital GPIO/GPADC Note 1 
+XTAL32M_N 4 Analog 32M crystal oscillator N input  
+XTAL32M_P 5 Analog 32M crystal oscillator P input  
+GPIO13/Reset 6 Digital Digital GPIO/Reset 
+Note 
+1/ 
+(**) 
+GPIO25/ 
+XTAL32K_P 7 Digital/Analo g Digital GPIO/ 32.768K crystal oscillator P input Note 1 
+GPIO24/ 
+XTAL32K_N 8 Digital/Analo g Digital GPIO/ 32.768K crystal oscillator N input Note 1 
+RF 9 Analog RF input/output  
+GPIO22 10 Digital Digital GPIO Note 1 
+GPIO21 11 Digital Digital GPIO Note 1 
+GPIO06/UART_R
+X 12 Digital Digital GPIO/UART_RX Note 1 
+GPIO05/UART_T
+X 13 Digital Digital GPIO/UART_TX Note 1 
+GPIO04/BOOT 14 Digital Digital GPIO/BOOT Note 1 
+GPIO01/SWDIO 15 Digital Digital GPIO/SWDIO Note 1 
+GPIO00/SWCLK 16 Digital Digital GPIO/SWCLK Note 1 
+GPIO20 17 Digital Digital GPIO Note 1 
+GPIO19 18 Digital Digital GPIO Note 1 
+GPIO18 19 Digital Digital GPIO Note 1 
+GPIO10 20 Digital Digital GPIO Note 1 
+GPIO09 21 Digital Digital GPIO Note 1 
+GPIO17 22 Digital Digital GPIO Note 1 
+GPIO16 23 Digital Digital GPIO Note 1 
+VCC 24 Power Power supply  
+SW 25 Analog DCDC output connected to external inductance  
+VDD1P2 26 Power Internal DCDC/LDO generated  
+===== PAGE 12 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 11/32 
+power supply 
+DVDD 27 Power Internal LDO generated power supply for digital core  
+GPIO15/ADC08 28 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO14/ADC07 29 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO12/ADC06 30 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO11/ADC05 31 Digital/Analo g Digital GPIO/GPADC Note 1 
+GPIO07/ADC03 32 Digital/Analo g Digital GPIO/GPADC Note 1 
+Table 2.2 OM6626B pin definition 
+ 
+Note 1: Refer to the pinmux diagram for the mapping between digital peripherals and GPIO. 
+(**): To ensure the Reset function, the pull-down time of RSTB pin should be greater than  
+40us. 
+  
+===== PAGE 13 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 12/32 
+3. Recommended Operation Conditions 
+3.1. Absolute Maximum Ratings 
+Parameter Min Typ Max Unit 
+Supply voltage (VCC) -0.3 - 3.9 V 
+Maximum Junction Temperature -40  - 125 ºC 
+Storage Temperature -40 - 125 ºC 
+Table 3.1 Absolute Maximum Ratings 
+3.2. Normal Operating Conditions 
+Rating Min Typ Max Unit 
+Operation Temperature -40 - 85 ºC 
+Digital Core supply voltage 0.9 1.0 1.1 V 
+Supply voltage (VCC) 1.71 3.3 3.6 V 
+I/O voltage VCC VCC VCC V 
+Table 3.2 Normal Operating Conditions 
+3.3. ESD Characteristic 
+Parameter Condition Min Typ Max Unit 
+Human Body Mode 
+(HBM) 
+Test method: 
+ESDA/JEDEC JS-001-2017 - 4000 - V 
+Machine Mode (MM) All pins, test method: JESD22 -A115C - 200 - V 
+Charge Device Mode 
+(CDM) 
+All pins, test method: 
+ESDA/JEDEC JS-002-2018 - 1000 - V 
+Table 3.3 ESD Characteristic 
+ 
+  
+===== PAGE 14 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 13/32 
+4. PMU 
+4.1. Power Management 
+DCDC
+VCC
+SW VDD12
+LDO for RF
+RF
+LDO for 
+PLL
+RFPLL
+LDO for 
+Digital
+Digital 
+Logic
+LDO for IF
+IF/RXADC
+DVDDLDO for 
+OSC
+OSC32M
+LDO
+ 
+Figure 4.1 DC-DC Mode 
+DCDC
+VCC
+SW VDD12
+LDO for RF
+RF
+LDO for 
+PLL
+RFPLL
+LDO for 
+Digital
+Digital 
+Logic
+LDO for IF
+IF/RXADC
+DVDDLDO for 
+OSC
+OSC32M
+LDO
+ 
+Figure 4.2 LDO Mode 
+The main supply voltage is connected to the VCC pins. The system contains one main 
+supply regulator stage, which has the following regulator type options: 
+• Low-dropout regulator (LDO) 
+• Buck regulator (DC/DC) 
+4.1.1. Main Voltage Regulator 
+By default, the LDO regulator is enabled and the DC/DC regulator is disabled. When 
+DC/DC converter is enabled, the corresponding LDO regulator is disabled. External LC 
+filters must be connected for DC/DC regulator if it is being used. The advantage of using 
+DC/DC regulator is that the overall power consumption is normally reduced as the 
+efficiency of such a regulator is higher than that of LDO. The efficiency gained by using 
+DC/DC regulator is best seen when the regulator voltage drops (difference between input 
+and output voltage) is high. The efficiency of internal regulators varies with the supply 
+voltage and the current drawn from the regulators. 
+4.1.2. Digital LDO Regulator 
+DVDD can be regulated from digital main LDO or retention LDO. Digital main LDO is 
+powered from main voltage regulator, and retention LDO is powered from VDD pin.  
+===== PAGE 15 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 14/32 
+In normal mode, DVDD is regulated from digital main LDO. In retention mode, digital main 
+LDO is powered off, and DVDD is regulated from low power retention LDO. 
+4.1.3. GPIO Levels 
+The GPIO high reference voltage is equal to the level on the VDD pin. 
+4.1.4. Flash Power Supply 
+The internal Flash is powered from VDD pin, which can be powered off by power switch. 
+4.1.5. Power Supply Monitor 
+The power supply monitor enables monitoring of the connected power supply. 
+Th power supply monitor provides the following functionality: 
+• Power-on reset: signals the circuit when a supply is connected 
+• Brownout reset detector: holds the system in reset when the voltage is too low for safe 
+operation 
+• Optional power-fail comparator: signals the application when the supply voltages drop 
+below a configured threshold 
+Using the power-fail comparator is optional. When enabled, it can provide an early warning 
+to the CPU of an impending power supply failure. When the supply voltage falls below the 
+defined threshold, the power-fail comparator generates an event that can be used by an 
+application to prepare for power failure. This event is also generated when the supply 
+voltage is already below the threshold at the time the power-fail comparator is enabled, or 
+if the threshold is reconfigured to a level above the supply voltage. The comparator features 
+a hysteresis of VHYST.  
+To save power, the power-fail comparator is not active in retention mode.  
+4.1.6. Power Mode 
+The Power Management Unit (PMU) manages transitions of power modes in the device. 
+Each power mode defines which peripherals and features are available and the amount of 
+current the device consumes. The PMU can also be used to implement voltage scaling and 
+turn off the power to unused RAM blocks to optimize the power consumption. 
+4.1.6.1. Normal Mode 
+Normal mode is the default state after power-on reset. In normal mode, all functional blocks 
+such as the CPU or peripherals can be in IDLE or RUN mode, depending on the 
+configuration set by the software and the state of the application executing. 
+The system can switch the appropriate internal power sources on and off, depending on 
+the amount of power needed at any given time. The power requirement of a peripheral is 
+directly related to its activity level, and the activity level of a peripheral fluctuates when 
+specific tasks are triggered or evens are generated. 
+4.1.6.2. Retention Mode 
+===== PAGE 16 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 15/32 
+Retention mode is the deep power saving mode the system can enter. In this mode, the 
+system’s core functionality is powered down and all ongoing tasks are terminated. 
+When in retention mode, the device can be woken up through one of the following signals: 
+• GPIO 
+• RTC 
+• BLE 
+• PMU Timer 
+• LPTimer 
+The system is reset when it wakes up from retention mode. 
+One or more RAM sections can be retained in retention mode. 
+4.2. DC-DC Converter 
+Symbol Description Min Typ Max Unit 
+Input Voltage VIN 1.8  3.6 V 
+VDCDC Output Voltage 1.1 1.25 1.45 V 
+ILOAD Load Current -  -  50 mA 
+TSTARTUP Startup Time - - 300 us 
+VRIPP Voltage Ripples1 - 10 - mV 
+EFF Efficiency2 - 90 - % 
+LDCDC External inductance  10  uH 
+CLOAD External Load Capacitor  4.7  µF 
+Table 4.1 DC-DC Converter Specifications 
+Note1: Using 10uH inductance and 4.7uF Capacitor. 
+Note2: Loading current is 10mA. 
+4.3. Digital LDO 
+Digital LDO regulates the supply power to all the Digital Logic and Memory blocks. 
+Parameter Symbol Min Typ Max Unit 
+Input Voltage VIN  1.25  V 
+Output Voltage VOUT 0.9 1.0 1.1 V 
+External Load Capacitor CLOAD  1.0  µF 
+Table 4.2 Digital Core LDO Specifications 
+4.4. POR 
+Power-on Reset (POR) circuit holds the system at reset while the supply reaches the 
+required voltage level. 
+Parameter Symbol Min Typ Max Unit Comment 
+Power-On Release Voltage VPOR,ON  1.5  V  
+Power-On Reset Voltage VPOR,OFF  1.45  V  
+Table 4.3 POR Specifications 
+ 
+===== PAGE 17 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 16/32 
+4.5. Power Fail Comparator/BOR 
+Parameter Symbol Min Typ Max Unit Comment 
+Power Warning Threshold VPOF 1.8  2.5 V  
+Threshold Voltage Step VSTEP  0.1  V  
+Threshold Voltage Tolerance VPOFTOL -5  5 %  
+Threshold Voltage Hysteresis VPOFHYS 40 50 60 mV  
+Brownout Release Voltage VBOR, ON 1.58 1.65 1.72 V  
+Brownout Reset voltage VBOR, OFF 1.56 1.63 1.70 V  
+Table 4.4 Power Fail Comparator Specifications 
+4.6. Current Consumption 
+A set of current consumption scenarios are provided to show the typical current drawn from 
+VCC supply. The default VCC voltage is 3.3V. Each scenario specifies a set of operations 
+and conditions applying to the given scenario. 
+4.6.1. Sleep 
+Symbol Description Min Typ Max Unit 
+ISLEEP_RAMOFF_GPIO No RAM retention, wake on by GPIO  0.8  uA 
+ISLEEP_RAMOFF_RTC No RAM retention, wake on by RTC  1.0  uA 
+ISLEEP_RAMON_GPIO 16K RAM retention, wake on by GPIO  1.0  uA 
+ISLEEP_RAMON_RTC 16K RAM retention, wake on by RTC  1.2  uA 
+Table 4.5 Sleep Current Characteristic 
+4.6.2. CPU Running 
+Symbol Description Min Typ Max Unit 
+ICPU0_64M CPU read/write RAM@64MHz  1.92  mA 
+ICPU1_64M CPU while(1)@64MHz   2.17  mA 
+ICPU0_32M CPU read/write RAM@32MHz  1.17  mA 
+ICPU1_32M CPU while(1)@32MHz   1.25  mA 
+Table 4.6 CPU Running Current Characteristic 
+4.6.3. Radio Transmitting/Receiving 
+Symbol Description Min Typ Max Unit 
+IRADIO_TX0 Radio transmitting@4dbm output power, 1Mbps    mA 
+IRADIO_TX1 Radio transmitting@0dbm output power, 1Mbps  4.2  mA 
+IRADIO_RX0 Radio receiving, 1Mbps  3.4  mA 
+Table 4.7 Radio Transmitting/Receiving Current Characteristic 
+  
+===== PAGE 18 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 17/32 
+5. Clock 
+5.1. Introduction 
+The system clocks can be supplied from various internal or external high and low 
+frequencies oscillators. 
+5.2. Main Features 
+• 32MHz crystal oscillator, using external 32 MHz crystal 
+• 32MHz RC oscillator 
+• 64MHz oscillator synthesized from 32MHz crystal oscillator or 32MHz RC oscillator 
+• 32.768 kHz crystal oscillator, using external 32.768 kHz crystal 
+• 32.768 kHz RC oscillator 
+5.3. Electrical Specification 
+Parameter Symbol Min Typ Max Unit 
+32MHz crystal oscillator 
+External crystal frequency fXTAL  32  MHz 
+Load capacitance CL   12 pF 
+Shunt capacitance C0   5 pF 
+Equivalent series resistance RS   80 Ω 
+32.768KHz crystal oscillator 
+External crystal frequency fXTAL  32.768  kHz 
+Load capacitance CL   12 pF 
+Shunt capacitance C0   2 pF 
+Equivalent series resistance RS   80 kΩ 
+32.768KHz RC oscillator 
+Nominal frequency fNOM  32.768  kHz 
+Frequency tolerance fTOL   ±500 ppm 
+Table 5.1 Clock Characteristic 
+  
+===== PAGE 19 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 18/32 
+6. Communication Subsystem 
+6.1. Supported Features 
+OM6626 on-chip Bluetooth system compatible with Bluetooth standard 5.3. 
+6.2. Radio Transceiver 
+The Radio Transceiver implements the RF part of the Bluetooth Low Energy protocol. 
+Together with the Bluetooth 5.3 PHY layer, this provides a reliable wireless communication. 
+All RF blocks are supplied by on-chip low-drop out-regulators (LDO’s). The Bluetooth LE 
+radio comprises the Receiver, Transmitter, Synthesizer, RX/TX combiner block, and 
+Biasing LDO’s. 
+LNA
+TX  FilterPA Baseband Modulator
+RX  Filter Baseband Demodulator
+RF Synthesizer
+ANT
+ 
+Figure 6.1 RF Block Diagram 
+6.2.1. Bluetooth Radio Receiver 
+The OM6626 receiver is a low IF down conversion architecture. The RF signal passes first 
+through an integrated transformer, which is shared between receiver and transmitter. The 
+transformer drives a differential variable-gain LNA, which amplifies the signal before it 
+passes through a low-IF down conversion mixer stage. Following the mixer is a third-order 
+complex BPF, which performs channel selection and image rejection. The IF signal is then 
+digitized by two SAR ADCs before further signal processing in the digital domain. 
+6.2.2. Bluetooth Radio Transmitter 
+The OM6626 transmitter is a direct modulating architecture. The digital base-band signals 
+directly modulate VCO and divider of PLL, which is called two-point modulation. After a 3-
+stage class-D power amplifier, the radio signal is output through antenna. 
+===== PAGE 20 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 19/32 
+6.2.3. Frequency Synthesizer 
+The OM6626 Frequency synthesizer is fully integrated sigma-delta fractional-N PLL to lock 
+the VCO to a reference crystal oscillator. The synthesizer uses several integrated linear 
+regulators for better isolation to the blocks respectively. 
+6.3. Bluetooth Baseband Unit  
+The BLE (Bluetooth Low Energy) core is a qualified Bluetooth 5.3 baseband controller 
+compatible with Bluetooth Smart specification and it includes packet encoding/ decoding 
+and frame scheduling.  
+6.3.1. Main Features 
+• All device classes support (Broadcaster, Central, Observer, Peripheral) 
+• All packet types (Advertising/Data/Control) 
+• Encryption (AES/CCM) 
+• Bit stream processing (CRC, Whitening) 
+• Frequency Hopping calculation 
+• Low power modes supporting 32.768kHz 
+RF 
+RADIO
+FILTER BT DEMOD DETECTOR
+FSK 
+MODULATION
+TIMING 
+RECOVERY
+BT LINK 
+LAYER
+ 
+Figure 6.2 BT Baseband 
+  
+===== PAGE 21 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 20/32 
+6.4. Performance 
+6.4.1. BLE Receiver Performance 
+[Supply Voltage = 3.3V @ 25℃] 
+Parameter Min Typ Max Unit 
+Sensitivity, uncoded data at 1Ms/s  -99  dBm 
+Sensitivity, uncoded data at 2Ms/s  -96  dBm 
+Maximum received signal - 0  dBm 
+C/I co-channel Sensitivity, uncoded data at 1Ms/s - 6  dB 
+C/I co-channel Sensitivity, uncoded data at 2Ms/s  6  dB 
+Adjacent channel 
+selectivity C/I  
+Note: 
+F0=2440MHz 
+F = F0+1MHz, uncoded data at 
+1Ms/s - -5  dB 
+F = F0 -1MHz, uncoded data at 
+1Ms/s - -4  dB 
+F = F0+2MHz, uncoded data at 
+1Ms/s - -42  dB 
+F = F0-2MHz, uncoded data at 1Ms/s 
+(Image) - -32  dB 
+F = F0+3MHz, uncoded data at 
+1Ms/s - -52  dB 
+F = F0-3MHz, uncoded data at 1Ms/s - -48  dB 
+F = F0+2MHz, uncoded data at 
+2Ms/s - -8  dB 
+F = F0 -2MHz, uncoded data at 
+2Ms/s - -9  dB 
+F = F0+4MHz, uncoded data at 
+2Ms/s - -40  dB 
+F = F0-4MHz, uncoded data at 2Ms/s 
+(Image) - -34  dB 
+F = F0+6MHz, uncoded data at 
+2Ms/s - -54  dB 
+F = F0-6MHz, uncoded data at 2Ms/s - -52  dB 
+Table 6.1 BLE Receiver Performance 
+ 
+ 
+ 
+===== PAGE 22 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 21/32 
+6.4.2. BLE Transmitter Performance 
+[Supply Voltage = 3.3V @ 25℃] 
+Parameter Min Typ Max Unit 
+RF power control range -30 0 10 dBm 
+ACP 
+Note: F0=2440MHz 
+F = F0±2MHz  -48  dBm 
+F = F0±>3MHz  -50  dBm 
+∆f1avg maximum modulation 
+(uncoded data at 1Ms/s) 225 250 275 kHz 
+∆f1avg maximum modulation 
+(uncoded data at 2Ms/s)    kHz 
+∆f2max maximum modulation 
+(uncoded data at 1Ms/s) 185 200   
+∆f2max maximum modulation 
+(uncoded data at 2Ms/s)     
+∆f2avg/∆f1avg (uncoded data at 1Ms/s) 0.8 0.84   
+∆f2avg/∆f1avg (uncoded data at 2Ms/s)     
+Frequency Accuracy (uncoded data at 1Ms/s) -150 7 150 kHz 
+Frequency Accuracy (uncoded data at 2Ms/s)    kHz 
+Frequency Offset (uncoded data at 1Ms/s) -150 -7 150 KHz 
+Frequency Offset (uncoded data at 2Ms/s)    KHz 
+Frequency Drift (uncoded data at 1Ms/s) -50 -12 50 KHz 
+Frequency Drift (uncoded data at 2Ms/s)    KHz 
+Frequency Drift rate (uncoded data at 1Ms/s) -20 -10 20 KHz/50us 
+Frequency Drift rate (uncoded data at 2Ms/s)    KHz/50us 
+Initial Frequency Drift (uncoded data at 1Ms/s) -23 -9 23 KHz 
+Initial Frequency Drift (uncoded data at 2Ms/s)    KHz 
+2nd harmonic distortion  -45  dBm 
+3rd harmonic distortion  -50  dBm 
+Table 6.2 BLE Transmitter Performance 
+  
+===== PAGE 23 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 22/32 
+7. GPADC 
+7.1. Introduction 
+The OM6626 is equipped with a high-speed low power 12-bit general purpose Analog-to-
+Digital Converter (GPADC). It can operate in unipolar (single ended) mode. 
+7.2. Main Feature 
+• 12-bit dynamic ADC with 3us conversion time 
+• Maximum sampling rate 333.3ksample/s 
+• Single-ended input 
+• 8x single-ended external input channels 
+• Battery monitoring function 
+• Temperature monitoring function 
+• Offset and gain calibration 
+• Support voltage input range: 0~VCC 
+7.3. Function Description 
+LDO
+vref buffer
+MUXgpio
+bjt/vbat, etc
+SAR
+vbat
+Gpadc 
+digital
+avss
+ 
+Figure 7.1 GPADC Block Diagram 
+The analog MUX selects the input voltages to detect the temperature, supply voltage, and 
+external voltage. 
+7.4. Electrical Specification 
+Symbol Description Min Typ Max Unit 
+VAVDD Main analog supply 1.71  3.6 V 
+VIN Input range 0  VAVDD  
+===== PAGE 24 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 23/32 
+IADC Current consumption  400  uA 
+FSAMPLE throughput rate   333.3 ksps 
+DNL Differential non-linearity    LSB 
+INL Integral non-linearity    LSB 
+ENOB 
+Effective number of bits     
+FSAMPLE=333.3ksps/256  11.9  bits 
+FSAMPLE=333.3ksps/64  11.3  bits 
+FSAMPLE=333.3ksps/8  10.8  bits 
+FSAMPLE=333.3ksps  9.6  bits 
+SNDR 
+Signal to noise + distortion ratio     
+FSAMPLE=333.3ksps/256  73.4  dB 
+FSAMPLE=333.3ksps/64  69.9  dB 
+FSAMPLE=333.3ksps/8  66.7  dB 
+FSAMPLE=333.3ksps  59.3  dB 
+VOS Offset error (Calibrated)     
+GE Gain error    % 
+Table 7.1 GPADC Specifications 
+===== PAGE 25 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 24/32 
+8. Package Information 
+8.1. LGA28 
+The OM6626A has the LGA28 package, the information is as below: 
+ 
+Figure 8.1 OM6626A LGA28 package 
+ 
+SYMBOL MILLMETER MIN NOM MAX 
+A 0.715 0.775 0.835 
+A1 0.60 BASIC 
+c 0.145 0.175 0.205 
+D 2.90 3.00 3.10 
+D1 2.100 BASIC 
+E 2.90 3.00 3.10 
+E1 2.100 BASIC 
+e 0.350 BASIC 
+L1 0.200 0.250 0.300 
+L2 0.150 0.200 0.250 
+L3 0.350 0.400 0.450 
+L4 0.075 0.125 0.175 
+L5 0.150 REF 
+L6 0.150 REF 
+aaa 0.100 
+ccc 0.080 
+Table 8.1 OM6626A LGA28 package 
+
+===== PAGE 26 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 25/32 
+8.2. QFN32 
+The OM6626B has the QFN32 package, the information is as below:                
+    
+Figure 8.2 OM6626B QFN32 package 
+ 
+SYMBOL MILLMETER MIN NOM MAX 
+A 0.80 0.85 0.90 
+A1 0 0.02 0.05 
+b 0.15 0.20 0.25 
+c 0.18 0.20 0.25 
+D 3.90 4.00 4.10 
+D2 2.65 2.70 2.75 
+e 0.40BSC 
+Nd 2.80BSC 
+K 0.25Ref 
+E 3.90 4.00 4.10 
+E2 2.65 2.70 2.75 
+Ne 2.80BSC 
+L 0.35 0.40 0.45 
+h 0.40 0.45 0.50 
+R 0.08 0.10 0.15 
+aaa 0.10 
+bbb 0.10 
+ccc 0.05 
+Table 8.2 OM6626B QFN32 package 
+ 
+
+===== PAGE 27 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 26/32 
+9. Ordering Information 
+OM6626 offers devices below for different application requirement. 
+Part No. Type Package Size Packing 
+MOQ 
+(PCS) 
+MPQ 
+(PCS) 
+Status 
+OM6626A LGA-28L 
+3*3mm  
+0.35mm Pitch 
+Tape/Reel 3000 3000 CS 
+OM6626B QFN-32L 
+4*4mm  
+0.4mm Pitch 
+Tape/Reel 3000 3000 CS 
+Table 9.1 OM6626 Ordering Information 
+ 
+===== PAGE 28 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 27/32 
+10. Tape and Reel Information 
+10.1. Tape Orientation 
+General orientation of OM6626x package in the carrier tape. 
+ 
+Figure 10.1 OM6626x Tape Orientation 
+10.2. Tape and Reel Dimensions 
+ 
+Figure 10.2 OM6626A Tape and Reel Dimensions 
+ 
+Common Size: 
+Appearance Size / mm 
+E 1.75 ± 0.10 
+F 5.50 ± 0.10 
+P2 2.00 ± 0.10 
+D0 1.55 ± 0.05 
+D1 1.50 MIN. 
+P0 4.00 ± 0.10 
+10P0 40.00 ± 0.20 
+Table 10.1 OM6626A Common Size 
+Bag Size: 
+Appearance Size / mm 
+A0 3.30 ± 0.10 
+B0 3.30 ± 0.10 
+K0 1.10 ± 0.10 
+
+===== PAGE 29 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 28/32 
+P1 8.00 ± 0.10 
+W 12.00 ± 0.30 
+T 3.00 ± 0.05 
+Table 10.2 OM6626A Bag Size 
+ 
+ 
+Figure 10.3 OM6626B Tape and Reel Dimensions 
+Common Size: 
+Appearance Size / mm 
+E 1.75 ± 0.10 
+F 5.50 ± 0.05 
+P2 2.00 ± 0.10 
+D 1.55 ± 0.05 
+D1 1.500+ 0.25 
+P0 4.00 ± 0.10 
+10P0 40.00 ± 0.20 
+Table 10.3 OM6626B Common Size 
+Bag Size: 
+Appearance Size / mm 
+W 12.00 ± 0.30 
+P 8.00 ± 0.10 
+A0 4.30 ± 0.10 
+B0 4.30 ± 0.10 
+K0 1.10 ± 0.10 
+t 0.30 ± 0.05 
+θ 3°TYP 
+Table 10.4 OM6626B Bag Size 
+ 
+ 
+ 
+
+===== PAGE 30 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 29/32 
+11. Glossary and Abbreviations 
+Name Description 
+ADC Analog to Digital Converter 
+AGC Automatic Gain Control 
+AON Always-on 
+APB Advanced Peripheral Bus 
+BB Base band 
+BLE Bluetooth Low Energy 
+BOD Brown-out Detector 
+IFS Inter Frame Spacing 
+LDO Low Dropout 
+LNA Low Noise Amplifier 
+LPD Low Power Domain 
+NVM Non-volatile memory 
+PLL Phase Locked Loop 
+PMU Power Management Unit 
+RNG RING Oscillator 
+SOC System-on-chip 
+TPMS Tire pressure monitor system 
+W1C Write 1 to clear 
+XO Crystal Oscillator 
+Typ Typical 
+SNR Signal to Noise Ratio 
+PA Power Amplifier 
+IRQ Interrupt Request 
+LSB Least Significant Bit 
+MSB Most Significant Bit 
+DFE Digital Front End 
+Table 11.1 Glossary and Abbreviations 
+ 
+  
+===== PAGE 31 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 30/32 
+12. Declaration of No Harmful Substances 
+This part is compliant with 2005/20/EC packaging directive, 1907/ 2006/ EC REACH 
+directive and the 2011/65/EU RoHS directive (Restrictions on the Use of Certain 
+Hazardous Substances in Electrical and Electronic Equipment), as amended by Directive 
+2015/863/EU. 
+This product also has the following attributes: 
+•  Lead free 
+•  Halogen Free (Chlorine, Bromine)  
+•  SVHC Free 
+ 
+  
+
+===== PAGE 32 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 31/32 
+Sales and Service 
+
+===== PAGE 33 =====
+ 
+OM6626 Bluetooth Low Energy Application        
+www.onmicro.com.cn  
+ 32/32 
+Important Notice 
+The information provided herein by OnMicro is believed to be reliable; however, OnMicro 
+makes no warranties regarding the information and assumes no responsibility or liability 
+whatsoever for the use of the information. Customers should be aware that all information 
+contained herein is subject to change without notice. Unless explicitly specified, OnMicro 
+products are not warranted or authorized for use as critical components in medical, life-
+saving, or life-sustaining applications, or other applications where a failure would cause 
+severe personal injury or death. 
+ 
+ 
+ 
+ 

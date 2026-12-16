@@ -1,0 +1,67 @@
+{
+  "entity": {
+    "select": {
+      "page": {
+        "default": "mdi:book-open-page-variant-outline"
+      }
+    },
+    "button": {
+      "sync_time": {
+        "default": "mdi:clock-check-outline"
+      },
+      "home_page": {
+        "default": "mdi:home-outline"
+      },
+      "clear_image": {
+        "default": "mdi:image-off-outline"
+      }
+    },
+    "light": {
+      "led": {
+        "default": "mdi:led-on"
+      }
+    },
+    "image": {
+      "content": {
+        "default": "mdi:image-outline"
+      }
+    },
+    "sensor": {
+      "firmware_version": {
+        "default": "mdi:chip"
+      },
+      "rssi": {
+        "default": "mdi:signal"
+      },
+      "last_time_sync": {
+        "default": "mdi:clock-check-outline"
+      },
+      "last_upload": {
+        "default": "mdi:image-check-outline"
+      }
+    }
+  },
+  "services": {
+    "upload_image": {
+      "service": "mdi:image-plus"
+    },
+    "upload_text": {
+      "service": "mdi:format-text"
+    },
+    "set_page": {
+      "service": "mdi:book-open-page-variant"
+    },
+    "sync_time": {
+      "service": "mdi:clock-check"
+    },
+    "activate_led": {
+      "service": "mdi:led-on"
+    },
+    "list_fonts": {
+      "service": "mdi:format-font"
+    },
+    "upload_firmware": {
+      "service": "mdi:cloud-upload"
+    }
+  }
+}

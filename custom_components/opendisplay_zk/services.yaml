@@ -1,0 +1,332 @@
+upload_image:
+  name: Upload image
+  description: Convert an image to the tag's 4-colour 2 bpp frame and show it.
+  fields:
+    device_id:
+      name: Device
+      description: The OpenDisplay ZK tag to send the picture to.
+      required: true
+      selector:
+        device:
+          integration: opendisplay_zk
+    image:
+      name: Image
+      description: Image file (or URL) to convert and upload.
+      required: true
+      selector:
+        media:
+          image_upload: true
+          accept:
+            - image/*
+    fit:
+      name: Fit
+      description: How to fit the picture into the panel.
+      required: false
+      default: contain
+      selector:
+        select:
+          translation_key: fit
+          options:
+            - contain
+            - cover
+            - stretch
+    rotation:
+      name: Rotation
+      description: Rotate the picture before fitting it.
+      required: false
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 270
+          step: 90
+          mode: slider
+    dither:
+      name: Dithering
+      description: Error diffusion used to pick the four e-paper colours.
+      required: false
+      default: floyd-steinberg
+      selector:
+        select:
+          translation_key: dither
+          options:
+            - none
+            - ordered
+            - floyd-steinberg
+            - burkes
+            - atkinson
+            - stucki
+    invert:
+      name: Invert
+      description: Invert the picture before quantising (useful for dark photos).
+      required: false
+      default: false
+      selector:
+        boolean:
+    switch_page:
+      name: Reset page mode after upload
+      description: >-
+        Off by default, like the web toolbox: the upload is a pure transfer and
+        the panel refreshes exactly once. Turn it on only if you also use the
+        calendar page - then the firmware page mode is reset to "picture" after
+        the frame was transmitted (an extra panel restart, so it may look like a
+        second refresh).
+      required: false
+      default: false
+      selector:
+        boolean:
+
+upload_text:
+  name: Upload text
+  description: Render text into the tag's 4-colour frame and show it.
+  fields:
+    device_id:
+      name: Device
+      description: The OpenDisplay ZK tag to show the text on.
+      required: true
+      selector:
+        device:
+          integration: opendisplay_zk
+    text:
+      name: Text
+      description: >-
+        Text to display; line breaks are honoured. Long lines are wrapped and the
+        font shrinks automatically until everything fits the panel.
+      required: true
+      example: |-
+        特价
+        9.9 元
+      selector:
+        text:
+          multiline: true
+    font:
+      name: Font file
+      description: >-
+        Path to a .ttf/.ttc/.otf on the Home Assistant host (for example
+        /config/fonts/NotoSansSC.ttf). Leave empty to auto-detect; CJK text
+        needs a font that contains the glyphs.
+      required: false
+      selector:
+        text:
+    font_size:
+      name: Font size
+      description: Starting size in pixels; the renderer shrinks it to fit.
+      required: false
+      default: 28
+      selector:
+        number:
+          min: 8
+          max: 160
+          mode: slider
+    bold:
+      name: Bold
+      description: Draw the text with a thicker stroke.
+      required: false
+      default: false
+      selector:
+        boolean:
+    ink:
+      name: Ink colour
+      description: One of the four e-paper colours.
+      required: false
+      default: black
+      selector:
+        select:
+          translation_key: ink
+          options:
+            - black
+            - white
+            - red
+            - yellow
+    background:
+      name: Background
+      description: Page colour behind the text; auto picks black for white ink.
+      required: false
+      default: auto
+      selector:
+        select:
+          translation_key: background
+          options:
+            - auto
+            - white
+            - black
+    align:
+      name: Horizontal alignment
+      required: false
+      default: center
+      selector:
+        select:
+          translation_key: align
+          options:
+            - left
+            - center
+            - right
+    valign:
+      name: Vertical alignment
+      required: false
+      default: middle
+      selector:
+        select:
+          translation_key: valign
+          options:
+            - top
+            - middle
+            - bottom
+    orientation:
+      name: Orientation
+      description: >-
+        Landscape lays the text out as the tag stands upright; portrait draws it
+        sideways in the panel frame (竖排).
+      required: false
+      default: landscape
+      selector:
+        select:
+          translation_key: orientation
+          options:
+            - landscape
+            - portrait
+    line_spacing:
+      name: Line spacing
+      description: Line height as a multiple of the font size.
+      required: false
+      default: 1.25
+      selector:
+        number:
+          min: 0.8
+          max: 3
+          step: 0.05
+          mode: slider
+    switch_page:
+      name: Reset page mode after upload
+      description: >-
+        Off by default, like the web toolbox: pure transfer, one refresh. Turn it
+        on only if you also use the calendar page; the firmware mode is then reset
+        to "picture" after the frame was transmitted (extra panel restart).
+      required: false
+      default: false
+      selector:
+        boolean:
+
+list_fonts:
+  name: List text fonts
+  description: >-
+    Diagnostics: list the directories scanned for text fonts and, when text is
+    given, which fonts can actually draw it. Call with "return response" enabled.
+  fields:
+    text:
+      name: Text to test
+      description: Optional sample text; each font is checked against it.
+      required: false
+      example: 特价 9.9 元
+      selector:
+        text:
+
+set_page:
+  name: Set page
+  description: Switch the tag between the picture, calendar, boot page and ruler.
+  fields:
+    device_id:
+      name: Device
+      required: true
+      selector:
+        device:
+          integration: opendisplay_zk
+    page:
+      name: Page
+      required: true
+      selector:
+        select:
+          translation_key: page
+          options:
+            - image
+            - calendar
+            - home
+            - ruler
+
+sync_time:
+  name: Calibrate clock
+  description: Write the Home Assistant clock (or an explicit time) to the tag.
+  fields:
+    device_id:
+      name: Device
+      required: true
+      selector:
+        device:
+          integration: opendisplay_zk
+    datetime:
+      name: Date and time
+      description: Optional explicit time; defaults to now.
+      required: false
+      selector:
+        datetime:
+
+activate_led:
+  name: Activate LED
+  description: Play an LED pattern (steady, blinking or off).
+  fields:
+    device_id:
+      name: Device
+      required: true
+      selector:
+        device:
+          integration: opendisplay_zk
+    mode:
+      name: Mode
+      required: false
+      default: solid
+      selector:
+        select:
+          translation_key: led_mode
+          options:
+            - solid
+            - blink
+            - "off"
+    color:
+      name: Colour
+      required: false
+      default: [255, 0, 0]
+      selector:
+        color_rgb:
+    brightness:
+      name: Brightness
+      description: 1 (dim) to 16 (maximum).
+      required: false
+      default: 8
+      selector:
+        number:
+          min: 1
+          max: 16
+          mode: slider
+    repeats:
+      name: Repeats
+      description: 255 repeats the pattern until it is stopped.
+      required: false
+      default: 255
+      selector:
+        number:
+          min: 0
+          max: 255
+          mode: box
+
+upload_firmware:
+  name: Upload firmware (OTA)
+  description: >-
+    Upload an OpenDisplay application image (*.ota.bin) to the tag's OTA
+    staging area. The tag verifies it, reboots, and the OTA bootloader copies
+    it into the application slot. Requires the OTA bootloader layout (0.2.x).
+  fields:
+    device_id:
+      name: Device
+      required: true
+      selector:
+        device:
+          integration: opendisplay_zk
+    path:
+      name: Firmware image
+      description: >-
+        Path to the *.ota.bin file on the Home Assistant host. Use the
+        "opendisplay-zkc21b-nae4.ota.bin" artifact, not the combined SWD image.
+      required: true
+      example: /config/firmware/opendisplay-zkc21b-nae4.ota.bin
+      selector:
+        text:

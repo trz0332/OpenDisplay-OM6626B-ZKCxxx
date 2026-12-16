@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.elf
+*.map
+*.log
+/targets/om6626/.deps/
+/targets/om6626/build/
+/.work/
+/captures/
+/dumps/
+/backups/
+/images/
+/dist/
+/tools/ram-flash.bin

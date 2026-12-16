@@ -1,0 +1,5 @@
+# Python modules used by the BLE/web tests and the host-side tools.
+bleak>=0.22
+Pillow>=10
+pytest>=8
+pytest-asyncio>=0.23

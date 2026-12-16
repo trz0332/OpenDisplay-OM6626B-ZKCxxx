@@ -6,6 +6,10 @@
 > 基于 [OpenDisplay](https://github.com/OpenDisplay/Firmware_Unified) 的 BLE 协议移植：
 > 服务/特征 UUID `0x2446`，上位机（网页 / py-opendisplay）直接传图。
 
+> **完整项目**：本仓库已包含固件源码、`.toolchain/` 构建/刷机工具、Windows 批处理、
+> Python 测试、Home Assistant 集成、网页工具箱、出厂/历史备份和参考资料。
+> 每个目录的含义见 §7，每个批处理/常用入口的作用见 §8。
+
 ### 型号命名规则
 
 ZKONG 的价签型号按 `ZKC` + 三组信息拼成，例如 **ZKC21BE4**：
@@ -73,25 +77,51 @@ DATA     6E400003-...  write（u32 offset + ≤240 B）
 
 ## 3. 构建
 
-需要 **xPack arm-none-eabi-gcc 12.3.1**（14.x 与 SDK 的 BLE ROM 库不兼容）和 Python 3。
-SDK 不随仓库提交（`.deps/` 已忽略），首次构建按脚本自动拉取。
+需要：
+
+- **xPack arm-none-eabi-gcc 12.3.1-1.2**（Windows x64；14.x 与 SDK 的 BLE ROM 库不兼容）；
+- Python 3；
+- OpenOCD（仅 SWD 刷机/备份需要，加入 `PATH`；配置见 `docs/openocd.md`）；
+- BLE 工具/测试所需 Python 包（见 `requirements-dev.txt`）。
+
+编译器解压后约 1.18 GB，**不提交到 Git**；首次使用执行：
+
+```bat
+安装编译工具.cmd
+```
+
+等价于 `python .toolchain/fetch_toolchain.py`：从 xPack 官方 Release 下载
+`xpack-arm-none-eabi-gcc-12.3.1-1.2-win32-x64.zip`，校验 SHA-256 后解压到
+`.toolchain/xpack-arm-none-eabi-gcc-12.3.1-1.2/`。已经安装在其他位置时，设置
+`ARM_GCC_TOOLCHAIN` 指向该目录即可，无需重复下载。
+
+SDK、uzlib、qrcode 也不提交（`.deps/` 已忽略）；`build_win.py` 首次检测到缺失会自动
+运行 `.toolchain/fetch_deps.py` 拉取并校验，也可以手动执行。
 
 Windows 上不依赖 make/sh：
 
 两块板共用一套源码，**编译参数选板子**：
 
 ```bat
-cd .toolchain
-python build_win.py --board 21 --i2c 0     rem 2.13" ZKC21B-NE4，无 NFC
-python build_win.py --board 21 --i2c 1     rem 2.13"，带 NFC
-python build_win.py --board 42 --i2c 0     rem 4.2"  ZKC42B-NE4
-python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%，很紧）
+python .toolchain/build_win.py --board 21 --i2c 0     rem 2.13" ZKC21B-NE4，无 NFC
+python .toolchain/build_win.py --board 21 --i2c 1     rem 2.13"，带 NFC
+python .toolchain/build_win.py --board 42 --i2c 0     rem 4.2"  ZKC42B-NE4
+python .toolchain/build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%，很紧）
 ```
 
 `--board 42` 会加 `-DOD_BOARD_42=1` 并换成板级源文件（`panel_42.c` / `boot_42.c` / `cal_42.c`）。
 
 产物在 `targets/om6626/build/board<21|42>/i2c<N>/`：
 `opendisplay-zkc21b-nae4.bin / .hex / .elf / .map`、`ram-flash.bin`、`SHA256SUMS`。
+
+### 测试
+
+```bat
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+离线测试覆盖协议、客户端、图像、集成契约，以及 `tools/batch_ota.py` 的型号/版本/镜像选择。
 
 ### 源码怎么分
 
@@ -113,12 +143,14 @@ python build_win.py --board 42 --i2c 1     rem 4.2"，带 NFC（RAM 97%，很紧
 两块板都是 SWD（CMSIS-DAP / Pico debugprobe：`GP2→SWC`、`GP3→SWD`、`GND→GND`）。
 
 ```bat
-D:\Seafile\OM6626B\刷机_42.cmd      rem 4.2"，默认 targets/om6626/build/board42/i2c0
-D:\Seafile\OM6626B\flash_clock.cmd  rem 2.13"，默认 targets/om6626/build/board21/i2c0
+flash_21.cmd        rem 2.13"，默认 targets/om6626/build/board21/i2c1
+刷机_42.cmd         rem 4.2"，默认 targets/om6626/build/board42/i2c1
+flash_clock.cmd     rem 2.13" 快速刷机，默认 targets/om6626/build/board21/i2c0
 ```
 
 4.2" 的目标休眠后 SWD 会关闭，脚本用“抢连 + 暂停看门狗 + 分块写入”的方式重试；
 运行时按提示给板子断电重上电即可。板型校验、看门狗暂停、逐扇区校验都在 `tools/flash.py` 里。
+时钟工程用 `刷机_时钟.cmd`（默认 `ZKC21B_Clock/targets/om6626/build/board21/i2c0`）。
 
 ---
 
@@ -146,20 +178,94 @@ D:\Seafile\OM6626B\flash_clock.cmd  rem 2.13"，默认 targets/om6626/build/boar
 
 ---
 
-## 7. 目录结构
+## 7. 项目结构与目录
 
-```text
-include/                 OpenDisplay 协议结构体与命令码（两块板共用）
-targets/om6626/          唯一固件工程（--board 21 / 42 选板）
-  src/                  共用逻辑 + 板级文件（panel_*/boot_*/cal_*）
-tools/                   flash.py / image_bundle.py / openocd 配置
-toolbox/                 网页上位机（单文件）
-.toolchain/              构建与刷机脚本（build_win.py、flash_*.ps1）
-backup/                  出厂备份（2.13" 变体 + 4.2" 1 MiB）
-docs/                    刷机指南、逆向笔记
-```
+克隆后的**仓库根目录就是固件工程根**，`targets/om6626/`、`.toolchain/`、`tools/` 和批处理脚本
+都在同一层。开发机上仓库也可能位于 `D:\Seafile\OM6626B\OpenDisplay-OM6626B\`；其上层工作区的
+`.toolchain`、`tools`、批处理和文档已合并进本仓库，按仓库根使用即可。
 
-## 8. 致谢
+| 路径 | 含义 |
+|---|---|
+| `targets/om6626/` | 唯一固件工程，`--board 21` / `--board 42` 选择 2.13"/4.2"；`src/` 是共用逻辑与板级源码 |
+| `targets/om6626/.deps/` | 拉取的 SDK、uzlib、qrcode；不提交，由构建自动拉取 |
+| `targets/om6626/build/board21/`、`board42/` | 各变体编译产物；不提交 |
+| `targets/om6626/build/ota_test/` | **已提交的 OTA/合并镜像目录**（0.2.x 历史与当前版本），供刷机、OTA、`tools/batch_ota.py` 和 `docs/ota.md` 使用 |
+| `include/` | OpenDisplay BLE 协议结构体、命令码和共享头文件 |
+| `tools/` | SWD 刷机/备份/校验/镜像打包、OpenOCD 配置，以及 BLE 工具（`hardware_smoke.py`、`ota_upload.py`、`batch_ota.py`）；另有抓取依赖的 `.sh` 脚本 |
+| `.toolchain/` | 构建与前台工具：`build_win.py`、`fetch_deps.py`、`fetch_toolchain.py`、`flash_*.ps1`、`backup_*.ps1`、`probe_connect.ps1` 等；也保留开发过程中的一次性辅助脚本。编译器本身不在这里，见 §3 |
+| `.work/` | 本地临时日志、SWD dump、监听器输出；不提交 |
+| `.venv/` | 本地 Python 虚拟环境；不提交。依赖清单见 `requirements-dev.txt` |
+| `config/` | 板级/设备 profile 与配置 JSON |
+| `custom_components/opendisplay_zk/` | Home Assistant 集成；同目录 `opendisplay_zk.zip` 是打包副本 |
+| `toolbox/` | 浏览器上位机（Web Bluetooth 单文件页面及测试副本） |
+| `tests/` | Python 离线测试：协议、客户端、图像、集成契约、批量 OTA 选择等 |
+| `backup/` | 出厂整片镜像、历史变体和 4.2" 备份；包含设备特有的 flash 内容，公开前请确认 |
+| `datasheet/` | OM6626 数据手册和文本版 |
+| `refs/` | 引脚复用表、硬件设计指南、OM6626A/B 对比等参考资料 |
+| `docs/` | OTA、OpenOCD、配置、省电实验记录 |
+| `examples/` | 测试图片 |
+| `ZKC21B_Clock/` | 独立的 2.13" 时钟/日历固件实验工程，单独构建；`刷机_时钟.cmd` 默认使用它 |
+| 根目录 `*.cmd`、`*.ps1` | Windows 一键上传/刷机/备份/探测入口，逐项说明见 §8 |
+| 根目录 `*.md` | 本说明、移植总结、刷机指南、逆向笔记等 |
+| `dist/`、`captures/`、`dumps/`、`backups/` | 本地生成/备份目录，已忽略 |
+
+## 8. 批处理与脚本入口
+
+所有批处理默认从仓库根运行；脚本已改为使用 `%~dp0`（cmd）或 `$PSScriptRoot`（PowerShell），
+不再依赖 `D:\Seafile\OM6626B` 绝对路径。`.toolchain/` 中少量开发期一次性脚本仍保留原开发机路径，
+主线入口不受影响。
+
+### 8.1 顶层批处理（`.cmd`）
+
+| 批处理 | 作用 |
+|---|---|
+| `安装编译工具.cmd` | 下载并校验 xPack arm-none-eabi-gcc 12.3.1-1.2（Windows x64）到 `.toolchain/`；已有安装可跳过 |
+| `upload.cmd` | 调用 `upload_repo.ps1`，把整个仓库 `git add -A`、提交并推送到 `origin` 的 `main` |
+| `UploadToGitHub.cmd` | 备用上传入口，调用 `upload_github.ps1`；可设置提交身份、远端等，支持 `-DryRun` |
+| `flash_21.cmd` | 2.13" SWD 刷机；默认 `targets/om6626/build/board21/i2c1`，参数可传镜像目录和 `-Speed` |
+| `刷机_21.cmd` | 与 `flash_21.cmd` 相同的 2.13" 入口（中文名副本） |
+| `刷机_21_省电.cmd` | 刷 2.13" duty-cycle 省电实验镜像 `board21/i2c1-pm3-duty`；实验用，恢复用 `flash_21.cmd` |
+| `刷机_42.cmd` | 4.2" SWD 刷机；默认 `targets/om6626/build/board42/i2c1` |
+| `flash_clock.cmd` | 2.13" 快速刷机，默认 OpenDisplay 镜像 `targets/om6626/build/board21/i2c0`；可传自定义镜像目录 |
+| `刷机_时钟.cmd` | 刷 2.13" 时钟工程；默认 `ZKC21B_Clock/targets/om6626/build/board21/i2c0` |
+| `备份固件.cmd` | ST-Link 整片只读备份；结果位于 `.work/swd-*/before-flash.bin` |
+| `备份固件_Pico.cmd` | 与 `备份固件.cmd` 相同，但使用 Pico debugprobe/CMSIS-DAP 配置 |
+| `备份固件_42.cmd` | 4.2" 整片 1 MiB 分段备份，可续跑；默认输出 `backup/zk42/factory-1MiB.bin` |
+| `探测连接.cmd` | 只读 SWD 探测（init/halt/CPUID/板型），默认 Pico，可传 `-Cfg` 使用 ST-Link |
+
+### 8.2 被批处理调用的 PowerShell
+
+| 脚本 | 作用 |
+|---|---|
+| `upload_repo.ps1` | `upload.cmd` 的实现；默认把脚本所在目录作为仓库根，提交并推送 |
+| `upload_github.ps1` | 备用上传脚本；可配置提交身份、远端/上游、`-IncludeDocs` 复制移植文档到 `docs/port/` |
+| `.toolchain/flash_21.ps1` | 2.13" SWD 循环抢连→写入→复位 |
+| `.toolchain/flash_42.ps1` | 4.2" SWD 循环抢连→暂停看门狗→写入→复位 |
+| `.toolchain/flash_clock.ps1` | 时钟/通用镜像刷机；按 OM26_READY 等待并重试 |
+| `.toolchain/flash_retry.ps1` | 逐扇区重试刷机；在每个尝试之间重启 OpenOCD，用于不稳定探针 |
+| `.toolchain/flash_pico_debugprobe.ps1` | 等待 Pico 进入 BOOTSEL，复制 `debugprobe_on_pico.uf2` |
+| `.toolchain/backup_once.ps1` | 启动 OpenOCD、等待 OM26_READY、运行 `tools/flash.py --backup` 后退出 |
+| `.toolchain/backup_42.ps1` | 4.2" 1 MiB 备份，按 64 KiB 分块并保留已下载块以便续跑 |
+| `.toolchain/attach_and_backup.ps1` | 在出厂固件关闭 SWD 前抢连并执行只读整片备份 |
+| `.toolchain/backup_when_powered.ps1` | 等待目标上电后自动连接并备份 |
+| `.toolchain/probe_connect.ps1` | 只读 SWD 探针自检与目标探测 |
+
+### 8.3 常用 Python 入口
+
+| 脚本 | 作用 |
+|---|---|
+| `.toolchain/build_win.py` | Windows 下无 make/sh 构建固件；`--board 21/42 --i2c 0/1` |
+| `.toolchain/fetch_deps.py` | 拉取并校验 SDK/uzlib/qrcode；`build_win.py` 缺依赖时会自动调用 |
+| `.toolchain/fetch_toolchain.py` | 下载并校验 xPack GCC 12.3.1-1.2 到 `.toolchain/` |
+| `.toolchain/reset_target.py` | 通过 OpenOCD 复位目标 |
+| `flash_win.py` | Windows 上运行 `tools/flash.py` 的兼容启动器 |
+| `tools/flash.py` | SWD 检查、备份、写入、校验（OpenOCD；板型/看门狗/扇区校验） |
+| `tools/ota_upload.py` | 单台 BLE OTA 上传 |
+| `tools/batch_ota.py` | 批量 BLE 升级：按型号/版本选择镜像、跳过旧 bootloader、可选 dry-run/校验 |
+| `tools/hardware_smoke.py` | 无 HA 的 BLE 硬件冒烟测试 |
+| `tools/image_bundle.py`、`tools/verify_image.py`、`tools/package_release.py` | 镜像打包、校验和 GitHub Release 打包 |
+
+## 9. 致谢
 
 - **OpenDisplay**：协议与固件框架（GPL-3.0）
 - **OnMicro**：OM6626 SDK（BSD-3）

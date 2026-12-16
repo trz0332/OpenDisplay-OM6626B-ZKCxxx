@@ -81,7 +81,7 @@
   合并镜像：
 
   ```powershell
-  python flash_win.py --image-dir "D:\Seafile\OM6626B\OpenDisplay-OM6626B\targets\om6626\build\ota_test\0.2.12\board21\i2c1" --write
+python flash_win.py --image-dir "targets\om6626\build\ota_test\0.2.12\board21\i2c1" --write
   ```
 
   刷完确认版本 **0.2.12 / build `7e9fe5724cea`**（i2c0 为 `f89909b89222`）。
@@ -134,7 +134,7 @@
 2. 用原来的 SWD 烧录方式刷写合并镜像：
 
    ```powershell
-   python flash_win.py --image-dir "D:\Seafile\OM6626B\OpenDisplay-OM6626B\targets\om6626\build\ota_test\0.2.0\board21\i2c0" --write
+python flash_win.py --image-dir "targets\om6626\build\ota_test\0.2.0\board21\i2c0" --write
    ```
    （本次测试用 0.2.0 迁移包；如果直接刷 0.2.1/0.2.2 的合并镜像，启动页会直接显示对应
    版本，就测不到 OTA 前后的版本变化。）
