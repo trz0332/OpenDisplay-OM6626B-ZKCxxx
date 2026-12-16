@@ -129,12 +129,14 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     draw_text(frame, 6, 15, 1, info, INK_BLACK);
     /* Full BLE address (not just the 6-hex name suffix), in red. */
     draw_text(frame, 6 + 6 * (sizeof(info) - 1) + 2, 15, 1, mac, INK_RED);
-    fill(frame, 0, 26, OD_HEIGHT, 1, INK_BLACK);
     /* Keep the old home page's four-colour stripe at the bottom.  The
-     * codes end at y=112 after moving them up 2 px, so the 10 px stripe
-     * does not cover any code modules. */
-    draw_code(frame, 43, 30);
-    draw_qr(frame, address, 168, 30);
+     * mini-program code grew to 88 px, so place the rule/codes above it
+     * instead of letting the 10 px stripe clip the code. */
+    const unsigned code_y = 112u - BOOT_CODE_H;
+    const unsigned rule_y = code_y > 26u ? 26u : code_y - 1u;
+    fill(frame, 0, rule_y, OD_HEIGHT, 1, INK_BLACK);
+    draw_code(frame, 43, code_y);
+    draw_qr(frame, address, 168, code_y);
     static const uint8_t inks[4] = {INK_BLACK, INK_WHITE, INK_YELLOW, INK_RED};
     const unsigned band = OD_HEIGHT / 4u;
     for (unsigned i = 0; i < 4; ++i) {

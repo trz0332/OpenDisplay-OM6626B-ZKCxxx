@@ -28,6 +28,11 @@ async def main() -> None:
     parser.add_argument("image", type=Path, help="*.ota.bin application image")
     parser.add_argument("--name", help="device name prefix, e.g. OD-21")
     parser.add_argument("--address", help="BLE address (alternative to --name)")
+    parser.add_argument(
+        "--short-frames",
+        action="store_true",
+        help="use the iOS-compatible 20-byte frame path (firmware 0.2.14+)",
+    )
     args = parser.parse_args()
 
     image = args.image.read_bytes()
@@ -48,7 +53,9 @@ async def main() -> None:
             print(f"  {percent:3d}%")
 
     print("uploading to OTA staging and rebooting ...")
-    report = await client.async_ota(image, on_progress=progress)
+    report = await client.async_ota(
+        image, on_progress=progress, short_frames=args.short_frames
+    )
     print(
         f"done: {report.image_bytes} bytes, {report.chunks} chunks, "
         f"{report.seconds:.1f} s, sha256={report.sha256}"

@@ -141,6 +141,50 @@ async def test_upload_retries_while_panel_is_busy() -> None:
     assert bytes(device.image) == frame
 
 
+# ---------------------------------------------------------------------------
+# OTA
+# ---------------------------------------------------------------------------
+def _ota_image(length: int = 72) -> bytes:
+    return (
+        (0x20001000).to_bytes(4, "little")
+        + (0x00414001).to_bytes(4, "little")
+        + (bytes(range(256)) * ((length - 8 + 255) // 256))[:length - 8]
+    )
+
+
+async def test_ota_short_frames_fit_ios_twenty_byte_limit() -> None:
+    device = FakeDevice()
+    image = _ota_image()
+
+    report = await _client(device).async_ota(image, short_frames=True)
+
+    assert report.image_bytes == len(image)
+    assert device.ota_image == image
+    assert device.rebooted
+    opcodes = _opcodes(device.sent)
+    assert opcodes[:3] == [
+        od.CMD_OTA_BEGIN_SHORT,
+        od.CMD_OTA_SHA_PART,
+        od.CMD_OTA_SHA_PART,
+    ]
+    assert all(len(frame) <= 20 for frame in device.sent)
+    data = [f for f in device.sent if int.from_bytes(f[0:2], "big") == od.CMD_OTA_DATA]
+    assert len(data) == report.chunks
+    assert all(len(f) - 6 <= 14 for f in data)
+
+
+async def test_ota_full_frames_still_supported() -> None:
+    device = FakeDevice()
+    image = _ota_image(length=520)
+
+    report = await _client(device).async_ota(image)
+
+    assert device.ota_image == image
+    assert _opcodes(device.sent)[0] == od.CMD_OTA_BEGIN
+    assert len(device.sent[0]) == 38
+    assert report.chunks == 3
+
+
 async def test_upload_gives_up_when_panel_never_idles(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

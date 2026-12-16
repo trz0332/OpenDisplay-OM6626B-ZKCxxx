@@ -104,6 +104,7 @@ class OtaReport:
 
 
 _OTA_CHUNK_SIZE = 200
+_OTA_SHORT_CHUNK_SIZE = 14
 
 
 @dataclass(frozen=True)
@@ -346,11 +347,14 @@ class OpenDisplayClient:
         image: bytes,
         *,
         on_progress: Callable[[float], None] | None = None,
+        short_frames: bool = False,
     ) -> OtaReport:
         """Upload an application image to the OTA staging area and reboot.
 
         ``image`` must be the ``*.ota.bin`` linked for OTA_APP_BASE, not the
-        combined bootloader+application image used by SWD flashing.
+        combined bootloader+application image used by SWD flashing.  Set
+        ``short_frames`` for BLE hosts (iOS WeChat) whose writes are limited
+        to 20 bytes; the firmware must support the 0.2.14 short-frame commands.
         """
         if not 8 <= len(image) <= od.OTA_APP_SIZE:
             raise ValueError(
@@ -369,17 +373,29 @@ class OpenDisplayClient:
             )
 
         digest = hashlib.sha256(image).digest()
+        chunk_size = _OTA_SHORT_CHUNK_SIZE if short_frames else _OTA_CHUNK_SIZE
         chunks = [
-            image[offset:offset + _OTA_CHUNK_SIZE]
-            for offset in range(0, len(image), _OTA_CHUNK_SIZE)
+            image[offset:offset + chunk_size]
+            for offset in range(0, len(image), chunk_size)
         ]
         loop = asyncio.get_running_loop()
         started = loop.time()
         async with self._session() as session:
-            await session.command(
-                od.CMD_OTA_BEGIN,
-                len(image).to_bytes(4, "little") + digest,
-            )
+            if short_frames:
+                await session.command(
+                    od.CMD_OTA_BEGIN_SHORT,
+                    len(image).to_bytes(4, "little"),
+                )
+                for part in range(2):
+                    await session.command(
+                        od.CMD_OTA_SHA_PART,
+                        bytes((part,)) + digest[part * 16:(part + 1) * 16],
+                    )
+            else:
+                await session.command(
+                    od.CMD_OTA_BEGIN,
+                    len(image).to_bytes(4, "little") + digest,
+                )
             sent = 0
             for index, chunk in enumerate(chunks):
                 await session.command(

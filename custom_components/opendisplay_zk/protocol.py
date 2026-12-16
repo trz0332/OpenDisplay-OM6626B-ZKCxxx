@@ -65,6 +65,8 @@ CMD_OTA_BEGIN: Final = 0x00B0
 CMD_OTA_DATA: Final = 0x00B1
 CMD_OTA_END: Final = 0x00B2
 CMD_OTA_ABORT: Final = 0x00B3
+CMD_OTA_BEGIN_SHORT: Final = 0x00B4
+CMD_OTA_SHA_PART: Final = 0x00B5
 
 # OTA images are linked for the bootloader's application slot.  The firmware
 # checks these vectors again before accepting the image, so a bootloader/SWD

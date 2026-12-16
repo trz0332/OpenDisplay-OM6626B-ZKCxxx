@@ -19,6 +19,8 @@ static uint32_t ota_size;
 static uint32_t ota_expected;
 static uint32_t ota_erased;
 static uint8_t ota_sha[32];
+static uint8_t ota_sha_parts;
+static bool ota_sha_ready;
 static SHA256_CTX ota_ctx;
 
 static uint32_t get_le32(const uint8_t *p)
@@ -79,13 +81,38 @@ bool ota_handle(uint16_t command, const uint8_t *payload, size_t len)
         ota_expected = 0;
         ota_erased = 0;
         memcpy(ota_sha, payload + 4, sizeof(ota_sha));
+        ota_sha_parts = 3;
+        ota_sha_ready = true;
         sha256_init(&ota_ctx);
         ota_active = true;
         erase_stage_header();
         return true;
     }
+    case OTA_CMD_BEGIN_SHORT: {
+        if (len != 4u) return false;
+        const uint32_t size = get_le32(payload);
+        if (size < 8u || size > OTA_APP_SIZE) return false;
+        ota_size = size;
+        ota_expected = 0;
+        ota_erased = 0;
+        memset(ota_sha, 0, sizeof(ota_sha));
+        ota_sha_parts = 0;
+        ota_sha_ready = false;
+        sha256_init(&ota_ctx);
+        ota_active = true;
+        erase_stage_header();
+        return true;
+    }
+    case OTA_CMD_SHA_PART: {
+        if (!ota_active || ota_sha_ready || len != 1u + 16u || payload[0] > 1u)
+            return false;
+        memcpy(ota_sha + (size_t)payload[0] * 16u, payload + 1, 16u);
+        ota_sha_parts |= (uint8_t)(1u << payload[0]);
+        if (ota_sha_parts == 3u) ota_sha_ready = true;
+        return true;
+    }
     case OTA_CMD_DATA: {
-        if (!ota_active || len < 5u) return false;
+        if (!ota_active || !ota_sha_ready || len < 5u) return false;
         const uint32_t offset = get_le32(payload);
         const uint32_t count = (uint32_t)(len - 4);
         if (offset != ota_expected || count > ota_size - offset) return false;
@@ -108,7 +135,7 @@ bool ota_handle(uint16_t command, const uint8_t *payload, size_t len)
         return true;
     }
     case OTA_CMD_END: {
-        if (!ota_active || ota_expected != ota_size) {
+        if (!ota_active || !ota_sha_ready || ota_expected != ota_size) {
             ota_active = false;
             return false;
         }
@@ -125,6 +152,8 @@ bool ota_handle(uint16_t command, const uint8_t *payload, size_t len)
     }
     case OTA_CMD_ABORT:
         ota_active = false;
+        ota_sha_parts = 0;
+        ota_sha_ready = false;
         erase_stage_header();
         return true;
     default:

@@ -726,6 +726,8 @@ void od_receive(const uint8_t *value, size_t size, uint16_t capacity, uint32_t n
         break;
     }
     case OTA_CMD_BEGIN:
+    case OTA_CMD_BEGIN_SHORT:
+    case OTA_CMD_SHA_PART:
     case OTA_CMD_DATA:
     case OTA_CMD_END:
     case OTA_CMD_ABORT: {

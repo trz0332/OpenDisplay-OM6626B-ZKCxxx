@@ -12,6 +12,7 @@ busy retries, refresh wait, clock payload) end to end.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -71,6 +72,14 @@ class FakeDevice:
         self.rebooted = False
         self.transfer: bytearray | None = None
         self._refreshing = False
+        self.ota_active = False
+        self.ota_size = 0
+        self.ota_expected = 0
+        self.ota_sha = bytearray(32)
+        self.ota_sha_parts = 0
+        self.ota_sha_ready = False
+        self.ota_data = bytearray()
+        self.ota_image: bytes | None = None
 
     # -- helpers ---------------------------------------------------------
     @property
@@ -212,6 +221,82 @@ class FakeDevice:
             self.stored_image = None
             self.image_valid = False
             notify.put_nowait(bytes((od.RESP_ACK, 0xA5)))
+            return
+        if opcode in (od.CMD_OTA_BEGIN, od.CMD_OTA_BEGIN_SHORT):
+            if opcode == od.CMD_OTA_BEGIN:
+                if len(payload) != 36:
+                    notify.put_nowait(bytes((od.RESP_NACK, od.CMD_OTA_BEGIN & 0xFF)))
+                    return
+                size = int.from_bytes(payload[0:4], "little")
+                self.ota_sha = bytearray(payload[4:36])
+                self.ota_sha_parts = 3
+                self.ota_sha_ready = True
+            else:
+                if len(payload) != 4:
+                    notify.put_nowait(bytes((od.RESP_NACK, od.CMD_OTA_BEGIN_SHORT & 0xFF)))
+                    return
+                size = int.from_bytes(payload[0:4], "little")
+                self.ota_sha = bytearray(32)
+                self.ota_sha_parts = 0
+                self.ota_sha_ready = False
+            if size < 8 or size > od.OTA_APP_SIZE:
+                notify.put_nowait(bytes((od.RESP_NACK, opcode & 0xFF)))
+                return
+            self.ota_active = True
+            self.ota_size = size
+            self.ota_expected = 0
+            self.ota_data = bytearray()
+            self.ota_image = None
+            notify.put_nowait(bytes((od.RESP_ACK, opcode & 0xFF)))
+            return
+        if opcode == od.CMD_OTA_SHA_PART:
+            if (
+                not self.ota_active
+                or self.ota_sha_ready
+                or len(payload) != 17
+                or payload[0] > 1
+            ):
+                notify.put_nowait(bytes((od.RESP_NACK, od.CMD_OTA_SHA_PART & 0xFF)))
+                return
+            part = payload[0]
+            self.ota_sha[part * 16:(part + 1) * 16] = payload[1:17]
+            self.ota_sha_parts |= 1 << part
+            self.ota_sha_ready = self.ota_sha_parts == 3
+            notify.put_nowait(bytes((od.RESP_ACK, od.CMD_OTA_SHA_PART & 0xFF)))
+            return
+        if opcode == od.CMD_OTA_DATA:
+            if not self.ota_active or not self.ota_sha_ready or len(payload) < 5:
+                notify.put_nowait(bytes((od.RESP_NACK, od.CMD_OTA_DATA & 0xFF)))
+                return
+            offset = int.from_bytes(payload[0:4], "little")
+            data = payload[4:]
+            if offset != self.ota_expected or offset + len(data) > self.ota_size:
+                notify.put_nowait(bytes((od.RESP_NACK, od.CMD_OTA_DATA & 0xFF)))
+                return
+            self.ota_data.extend(data)
+            self.ota_expected += len(data)
+            notify.put_nowait(bytes((od.RESP_ACK, od.CMD_OTA_DATA & 0xFF)))
+            return
+        if opcode == od.CMD_OTA_END:
+            if not self.ota_active or not self.ota_sha_ready or self.ota_expected != self.ota_size:
+                self.ota_active = False
+                notify.put_nowait(bytes((od.RESP_NACK, od.CMD_OTA_END & 0xFF)))
+                return
+            if hashlib.sha256(bytes(self.ota_data)).digest() != bytes(self.ota_sha):
+                self.ota_active = False
+                notify.put_nowait(bytes((od.RESP_NACK, od.CMD_OTA_END & 0xFF)))
+                return
+            self.ota_image = bytes(self.ota_data)
+            self.ota_active = False
+            self.ota_sha_ready = False
+            self.rebooted = True
+            notify.put_nowait(bytes((od.RESP_ACK, od.CMD_OTA_END & 0xFF)))
+            return
+        if opcode == od.CMD_OTA_ABORT:
+            self.ota_active = False
+            self.ota_sha_ready = False
+            self.ota_sha_parts = 0
+            notify.put_nowait(bytes((od.RESP_ACK, od.CMD_OTA_ABORT & 0xFF)))
             return
         if opcode == od.CMD_REBOOT:
             self.rebooted = True

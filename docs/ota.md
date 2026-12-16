@@ -4,7 +4,18 @@
 写入暂存区，重启后由 bootloader 校验、搬到应用槽并启动。**首次升级到这套布局必须用 SWD
 刷一次合并镜像**；之后就可以只用 BLE OTA。
 
-## 0. 本次 0.2.13 OTA 交付包（首页 BWRY 后显示完整 MAC）
+## 0. 本次 0.2.14 OTA 交付包（短帧 OTA，支持 iOS 20 字节写入）
+
+> **本次 0.2.14**：新增短帧 OTA 命令 `0x00B4`（BEGIN_SHORT）和 `0x00B5`（SHA_PART），
+> 让 iOS 微信小程序等单包 ≤20 字节的 BLE 主机也能升级。旧的完整
+> `0x00B0` BEGIN 仍保留，Android/网页不受影响。**已有 0.2.13 标签需要先用 Android 或 SWD
+> 刷一次 0.2.14 合并镜像，之后 iOS 才能用短帧 OTA**；短帧不能直接升级仍然只认 38 字节
+> BEGIN 的旧固件。
+>
+> 另外，当前源码的 2.13" 微信小程序码为 88×88，0.2.14 已把 2.13" 的分隔线和码位置上移，
+> 避免码底部被 10 px 四色条纹裁掉；4.2" 布局不变。本次改动尚未做真机验证。
+
+### 0.2.13（历史）
 
 > **本次 0.2.13**：在 0.2.12 基础上，首页/启动页在 `BWRY` 后面以红色显示完整的 6 字节
 > BLE MAC（格式如 `C4:F2:41:C7:F6:07`，2.13" 和 4.2" 都生效）。版本号 0.2.12 → **0.2.13**；
@@ -69,6 +80,10 @@
 |---|---|---|
 | 0.2.0 修复基线（旧 0.1.x 首次迁移） | `build/ota_test/0.2.0/board21/i2c0` 或 `i2c1` | i2c0 `439b700ea43f` / i2c1 `c335b77743d5` |
 | 0.2.10（已修 bootloader 跳转与 0.5 s 广播；无连接看门狗） | `build/ota_test/0.2.10/...` | 历史 |
+| **0.2.14 OTA（2.13）** | `build/ota_test/0.2.14/board21/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `e6410c7f67f8` / i2c1 `19f6902df0fe` |
+| **0.2.14 合并镜像（2.13，必须 SWD）** | `build/ota_test/0.2.14/board21/i2c0` 或 `i2c1` 的 `.bin` | 同上 |
+| **0.2.14 OTA（4.2）** | `build/ota_test/0.2.14/board42/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `f86c2d911adc` / i2c1 `c62aaddd116c` |
+| **0.2.14 合并镜像（4.2，必须 SWD）** | `build/ota_test/0.2.14/board42/i2c0` 或 `i2c1` 的 `.bin` | 同上 |
 | **0.2.13 OTA（2.13）** | `build/ota_test/0.2.13/board21/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `67f7713f2093` / i2c1 `31d393dc1931` |
 | **0.2.13 合并镜像（2.13，必须 SWD）** | `build/ota_test/0.2.13/board21/i2c0` 或 `i2c1` 的 `.bin` | 同上 |
 | **0.2.13 OTA（4.2）** | `build/ota_test/0.2.13/board42/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `122db48c94e6` / i2c1 `97cc0c92953e` |
@@ -85,23 +100,26 @@
 ### 安装说明
 
 - **bootloader 必须是 0.2.10 或更新**：0.2.0–0.2.9 的 bootloader 带“安装成功也停住”的
-  bug，且 bootloader 不能 OTA 更新。对还没升级过 bootloader 的标签，先 SWD 刷一次 0.2.13
+  bug，且 bootloader 不能 OTA 更新。对还没升级过 bootloader 的标签，先 SWD 刷一次 0.2.14
   合并镜像：
 
   ```powershell
-python flash_win.py --image-dir "targets\om6626\build\ota_test\0.2.13\board21\i2c1" --write
+python flash_win.py --image-dir "targets\om6626\build\ota_test\0.2.14\board21\i2c1" --write
   ```
 
-  刷完确认版本 **0.2.13 / build `31d393dc1931`**（i2c0 为 `67f7713f2093`）。
-- **已经刷过 0.2.10/0.2.11 的标签**：之后直接 BLE OTA 0.2.13 `.ota.bin`；安装完成后会自动
-  重启、跳转，网页/HA 可以重新发现。目标标签 OD-21BNE4-C7F607 当前是 0.2.11，bootloader
-  已修复，可以直接 OTA 0.2.13。
+  刷完确认版本 **0.2.14 / build `19f6902df0fe`**（i2c0 为 `e6410c7f67f8`）。
+- **已经刷过 0.2.10 或更新版本的标签**：之后直接 BLE OTA 0.2.14 `.ota.bin`；安装完成后会自动
+  重启、跳转，网页/HA 可以重新发现。目标标签 OD-21BNE4-C7F607 最近读到是 0.2.11，bootloader
+  已修复，可以直接 OTA 0.2.14。
+- **要使用 iOS 微信小程序短帧 OTA**：标签必须先具备 0.2.14（或更新）的短帧命令。0.2.13 及
+  更早的应用只能接收旧 38 字节 BEGIN，iOS 小程序仍会拦截；请先用 Android 小程序/网页或
+  SWD 升级到 0.2.14，之后 iOS 才能用短帧 OTA。
 - **连接后约 60 s 自动恢复广播**：这是 0.2.11 的断链看门狗；正常 OTA 是连续数据，
   不会触发。
-- **0.1.x 标签**：先用 0.2.0 修复基线走一次 SWD，再 SWD 刷 0.2.13 合并镜像。
+- **0.1.x 标签**：先用 0.2.0 修复基线走一次 SWD，再 SWD 刷 0.2.14 合并镜像。
 - **4.2 寸**：使用 `board42` 对应目录。
 
-当前源码版本：2.13" 和 4.2" 都是 **0.2.13**。
+当前源码版本：2.13" 和 4.2" 都是 **0.2.14**。
 
 ## 1. Flash 布局
 
@@ -169,7 +187,35 @@ python flash_win.py --image-dir "targets\om6626\build\ota_test\0.2.0\board21\i2c
 | `0x00B1` OTA_DATA | `offset:u32 LE` + 数据（≤220 B） | 顺序写入暂存区，逐块 ACK（客户端默认 200 B） |
 | `0x00B2` OTA_END | 无 | 校验大小/SHA/向量，写暂存头 |
 | `0x00B3` OTA_ABORT | 无 | 放弃并擦暂存头 |
+| `0x00B4` OTA_BEGIN_SHORT | `size:u32 LE` | 短帧开始（6 字节帧）；随后用两包 SHA_PART 送期望 SHA |
+| `0x00B5` OTA_SHA_PART | `index:u8` + 16 字节 SHA 片段 | `index` 0/1；整帧 19 字节；两包凑齐 32 字节 SHA |
 | `0x000F` REBOOT | 无 | 重启，bootloader 开始安装 |
+
+### 短帧 OTA（iOS 微信小程序等 20 字节 BLE 主机）
+
+`0x00B0 BEGIN` 整帧是 `2 + 4 + 32 = 38` 字节，iOS 微信小程序默认单包写入上限约 20 字节，
+而且 iOS 不支持 `wx.setBLEMTU`，所以不能安全发送。0.2.14 增加短帧路径，每包都不超过
+20 字节：
+
+| 步骤 | 命令 | 载荷 | 整帧长度 |
+|---|---|---|---|
+| 开始 | `0x00B4` OTA_BEGIN_SHORT | `size:u32 LE` | 6 B |
+| 期望 SHA 前半 | `0x00B5` OTA_SHA_PART | `index=0` + `sha[0..15]` | 19 B |
+| 期望 SHA 后半 | `0x00B5` OTA_SHA_PART | `index=1` + `sha[16..31]` | 19 B |
+| 数据 | `0x00B1` OTA_DATA | `offset:u32 LE` + 14 B 数据 | 20 B |
+| 完成 | `0x00B2` OTA_END | 无 | 2 B |
+
+每帧都要等设备 ACK `[0x00, opcode_low]` 后再发下一帧。短帧 BEGIN 后、SHA 两包收齐前，
+固件会 NACK `OTA_DATA`，避免写入一个校验信息不完整的镜像。`OTA_END` 后仍由应用自动重启，
+bootloader 不需要改。
+
+兼容性和升级路径：
+
+- Android/网页/HA 继续用旧的 38 字节 `BEGIN`，不需要改；
+- 已有 0.2.13 及更早的标签没有短帧命令，iOS 小程序应继续拦截；先用 Android/网页或 SWD
+  升级到 0.2.14，之后 iOS 才能用短帧 OTA；
+- 短帧每包只带 14 B 数据，178 KB 镜像约 1.27 万包，耗时明显长于 Android 的 200 B 分包；
+- Python 客户端提供 `async_ota(image, short_frames=True)` 方便桌面测试。
 
 应用收到 END 后只写暂存头并 ACK。**0.2.4 起应用会在这之后自己请求重启**（先等 300 ms
 让 ACK/ATT 响应发出，再 `drv_pmu_force_reboot()`；BLE baseband reset 在 app 启动时、中断仍
@@ -207,13 +253,13 @@ baseband 置于复位并保持，直到安装完成、跳转 app 前才释放。
 - 型号：BLE 名字 `OD-21BNE4-*` / `OD-42BNE4-*`，并用 `CMD_READ_IDENT` 的
   `122x250` / `400x300` 复核；`OD-24BTTF-*` 等其它型号不会被刷入。
 - 版本：读 `CMD_FIRMWARE_VERSION` 的 `major.minor.patch` 和 build SHA；目标版本默认取
-  `build/ota_test` 最新目录（当前 `0.2.13`），可用 `--target-version` 指定。
+  `build/ota_test` 最新目录（当前 `0.2.14`），可用 `--target-version` 指定。
 - 镜像选择：按型号选 `board21`/`board42`；**i2c0/i2c1 变体从当前 build SHA 在
   `build/ota_test` 历史镜像中反查**（例如 0.2.11 的 `cffd8c4bf9a7` 是 2.13 i2c1），
   反查不到时用 `--default-variant`（默认 `i2c1`），也可用 `--variant` 强制。
 - 升级策略：
   - 当前版本等于/高于目标：跳过（`--allow-downgrade` 才允许降级）；
-  - 当前版本 < 0.2.10：跳过，提示先用 SWD 刷 0.2.13 合并镜像（旧 bootloader 的
+  - 当前版本 < 0.2.10：跳过，提示先用 SWD 刷 0.2.14 合并镜像（旧 bootloader 的
     OTA 停止 bug 不能用 OTA 修）；`--allow-legacy-bootloader` 仅用于已知 bootloader
     已被 SWD 修过的 0.2.0–0.2.9 app；
   - 0.1.x 没有 OTA 支持，总是跳过；
@@ -237,7 +283,7 @@ python tools/batch_ota.py --address C4:F2:41:C7:F6:07 --apply
 
 脚本会逐台打印当前版本、目标镜像、进度和 OTA 后的回读校验（`--no-verify` 可关）。
 当前标签如果 app >= 0.2.10 但 bootloader 实际仍是旧版（例如 app 是通过旧 bootloader
-OTA 上去后又断电启动的），需要先用 SWD 刷一次 0.2.13 合并镜像；脚本无法从 BLE 读
+OTA 上去后又断电启动的），需要先用 SWD 刷一次 0.2.14 合并镜像；脚本无法从 BLE 读
 bootloader 版本。
 
 ## 5. 注意事项
