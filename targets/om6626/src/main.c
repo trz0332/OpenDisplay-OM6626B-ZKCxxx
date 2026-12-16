@@ -165,10 +165,11 @@ int main(void)
     }
 
     board_led_color(0, 0, 0);
-    __enable_irq();
-    /* Sample the supply once now that the analog/radio blocks are up; the
-     * boot screen and the calendar can then show a real voltage right away. */
+    /* Sample before enabling BLE interrupts: a client that reconnects right
+     * after reset must not draw the calendar while the first sample is still
+     * missing (which would leave "--.--V" on screen until the next redraw). */
     od_batt_probe();
+    __enable_irq();
 #if OD_PM_SLEEP
     pm_sleep_enable(true);
     awake_until = board_now() + OD_TICKS(AWAKE_AFTER_BOOT_MS);
@@ -200,6 +201,7 @@ int main(void)
         od_panel_poll(now);
         cal_tick(now);
         od_batt_tick(now);
+        cal_battery_tick(now);
         bool pending = od_ble_poll(now);
 #if OD_PM_SLEEP
         bool busy = od_panel_busy() || pending;

@@ -19,6 +19,7 @@ static uint8_t mode;
 static bool time_valid;
 static uint32_t base_epoch, base_tick;
 static int32_t last_day = -1;
+static uint16_t last_battery_mv;
 
 static int32_t days_from_civil(int y, unsigned m, unsigned d)
 {
@@ -139,6 +140,7 @@ void cal_render(uint32_t now)
         view.lunar_leap = leap != 0;
     }
     view.battery_mv = od_batt_millivolts();
+    last_battery_mv = view.battery_mv;
 
     cal_layout_draw(&view, now);
     last_day = view.days;
@@ -172,6 +174,20 @@ void cal_note_image_page(void)
 }
 
 bool cal_is_calendar(void) { return mode == 1; }
+
+void cal_battery_tick(uint32_t now)
+{
+    if (mode != 1 || od_panel_busy()) return;
+
+    uint16_t mv = od_batt_millivolts();
+    if (mv == 0) return;              /* keep the last valid screen value */
+    uint16_t diff = mv > last_battery_mv ? (uint16_t)(mv - last_battery_mv)
+                                         : (uint16_t)(last_battery_mv - mv);
+    /* Redraw once a first valid sample arrives, or when the displayed 0.01 V
+     * value has moved noticeably. Sampling itself is slow (5 min), so this
+     * does not cause continuous e-paper refreshes. */
+    if (last_battery_mv == 0 || diff >= 30u) cal_render(now);
+}
 
 void cal_tick(uint32_t now)
 {

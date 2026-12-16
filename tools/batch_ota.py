@@ -44,7 +44,7 @@ Examples
     python tools/batch_ota.py --address C4:F2:41:C7:F6:07 --variant i2c1 --apply
 
     # use a specific target release
-    python tools/batch_ota.py --target-version 0.2.15 --apply
+    python tools/batch_ota.py --target-version 0.2.16 --apply
 """
 
 from __future__ import annotations

@@ -16,6 +16,8 @@ uint32_t cal_epoch(uint32_t now);
 void cal_note_image_page(void);
 /* Redraw the calendar if the displayed day changed (midnight rollover). */
 void cal_tick(uint32_t now);
+/* Redraw when the first valid battery reading arrives or it changes enough. */
+void cal_battery_tick(uint32_t now);
 /* Force a calendar redraw. */
 void cal_render(uint32_t now);
 
