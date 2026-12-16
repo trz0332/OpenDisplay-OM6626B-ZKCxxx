@@ -200,9 +200,15 @@
       <button id="btnReboot" class="sec" disabled>重启设备</button>
       <span id="otaStatus" class="tag"></span>
     </div>
+    <div class="row" style="margin-top:8px">
+      <label class="tag" style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="otaShort" style="width:auto"> 短帧 OTA（20 字节，iOS）
+      </label>
+    </div>
     <div class="tag" style="margin-top:8px">
       选择 <b>*.ota.bin</b>（build/boardXX/i2cY/opendisplay-zkc21b-nae4.ota.bin），不要选 SWD 用的合并镜像。
       首次升级到 OTA 布局需要先用 SWD 刷一次新的 bootloader+app 合并镜像。
+      <b>0.2.14+</b> 支持短帧；iOS 默认勾选。0.2.13 及更早没有短帧命令，需要先用 Android/网页或 SWD 升级。
     </div>
   </div>
 </main>
@@ -215,9 +221,12 @@ const TARGET = (() => {
   return /^OD-(?:21BNE4|42BNE4)-[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() :
          (/^OD[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : '');
 })();
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const CMD_VERSION = 0x0043, CMD_START = 0x0070, CMD_DATA = 0x0071, CMD_END = 0x0072;
 const CMD_OTA_BEGIN = 0x00B0, CMD_OTA_DATA = 0x00B1, CMD_OTA_END = 0x00B2,
-      CMD_OTA_ABORT = 0x00B3, CMD_REBOOT = 0x000F;
+      CMD_OTA_ABORT = 0x00B3, CMD_OTA_BEGIN_SHORT = 0x00B4,
+      CMD_OTA_SHA_PART = 0x00B5, CMD_REBOOT = 0x000F;
 const OTA_APP_BASE = 0x00414000, OTA_APP_SIZE = 0x0003E000;
 const RESP_ACK = 0x00, REFRESH_OK = 0x73;
 /* 几何由设备型号决定：2.13" = 122×250（需 90°+镜像补偿），
@@ -458,13 +467,22 @@ async function connect() {
   } catch (e) { log(`连接失败: ${e.message}`, 'err'); }
 }
 
+async function readVersion() {
+  q = []; waiters = [];
+  await wr(fr(CMD_VERSION));
+  const v = await waitForOpcode(CMD_VERSION, 3000);
+  if (v[0] !== RESP_ACK) throw new Error(`版本查询被拒绝 0x${hex2(v[0])}`);
+  return {
+    major: v[2],
+    minor: v[3],
+    patch: v[5 + v[4]] || 0,
+    sha: String.fromCharCode(...v.slice(5, 5 + v[4])),
+  };
+}
 async function version() {
   try {
-    q = []; waiters = [];
-    await wr(fr(CMD_VERSION));
-    const v = await waitNotify(3000);
-    const sha = String.fromCharCode(...v.slice(5, 5 + v[4]));
-    log(`固件 ${v[2]}.${v[3]}.${v[5 + v[4]] || 0} build ${sha}`, 'ok');
+    const fw = await readVersion();
+    log(`固件 ${fw.major}.${fw.minor}.${fw.patch} build ${fw.sha}`, 'ok');
   } catch (e) { log(`读版本失败: ${e.message}`, 'err'); }
 }
 
@@ -517,6 +535,7 @@ async function otaUpload() {
   if (!file || !charac) { log('还没连接设备或没选固件', 'err'); return; }
   $('btnOta').disabled = true;
   let stage = 'BEGIN';
+  const shortOta = $('otaShort').checked;
   try {
     const buf = new Uint8Array(await file.arrayBuffer());
     if (buf.length < 8 || buf.length > OTA_APP_SIZE)
@@ -528,20 +547,47 @@ async function otaUpload() {
       throw new Error('不是 OTA 应用镜像（请选 *.ota.bin，不要选合并镜像）');
     if (!crypto.subtle)
       throw new Error('当前页面不是安全上下文，无法计算 SHA-256（请用 HTTPS 打开）');
+    if (shortOta) {
+      $('otaStatus').textContent = '读取固件版本…';
+      const fw = await readVersion();
+      if (!(fw.major > 0 || fw.minor > 2 || (fw.minor === 2 && fw.patch >= 14)))
+        throw new Error(
+          `当前固件 ${fw.major}.${fw.minor}.${fw.patch} 不支持短帧 OTA（需要 0.2.14+）；` +
+          '请先用 Android/网页或 SWD 升级到 0.2.14'
+        );
+      log(`短帧 OTA：固件 ${fw.major}.${fw.minor}.${fw.patch}`, 'ok');
+    }
 
     $('otaStatus').textContent = '计算 SHA-256…';
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
     q = []; waiters = [];
-    const begin = new Uint8Array(4 + 32);
-    new DataView(begin.buffer).setUint32(0, buf.length, true);
-    begin.set(digest, 4);
-    await wr(fr(CMD_OTA_BEGIN, begin));
-    let r = await waitForOpcode(CMD_OTA_BEGIN, 5000);
-    if (r[0] !== RESP_ACK) throw new Error(`OTA BEGIN 被拒绝 0x${hex2(r[0])}`);
+    let r;
+    if (shortOta) {
+      const begin = new Uint8Array(4);
+      new DataView(begin.buffer).setUint32(0, buf.length, true);
+      await wr(fr(CMD_OTA_BEGIN_SHORT, begin));
+      r = await waitForOpcode(CMD_OTA_BEGIN_SHORT, 5000);
+      if (r[0] !== RESP_ACK) throw new Error(`OTA BEGIN_SHORT 被拒绝 0x${hex2(r[0])}`);
+      for (let part = 0; part < 2; part++) {
+        const p = new Uint8Array(17);
+        p[0] = part;
+        p.set(digest.subarray(part * 16, part * 16 + 16), 1);
+        await wr(fr(CMD_OTA_SHA_PART, p));
+        r = await waitForOpcode(CMD_OTA_SHA_PART, 5000);
+        if (r[0] !== RESP_ACK) throw new Error(`OTA SHA_PART ${part} 被拒绝 0x${hex2(r[0])}`);
+      }
+    } else {
+      const begin = new Uint8Array(4 + 32);
+      new DataView(begin.buffer).setUint32(0, buf.length, true);
+      begin.set(digest, 4);
+      await wr(fr(CMD_OTA_BEGIN, begin));
+      r = await waitForOpcode(CMD_OTA_BEGIN, 5000);
+      if (r[0] !== RESP_ACK) throw new Error(`OTA BEGIN 被拒绝 0x${hex2(r[0])}`);
+    }
 
     let sent = 0;
     stage = 'DATA';
-    const CH = 200;
+    const CH = shortOta ? 14 : 200;
     while (sent < buf.length) {
       const n = Math.min(CH, buf.length - sent);
       const p = new Uint8Array(4 + n);
@@ -826,6 +872,7 @@ $('btnConvert').addEventListener('click', convert);
 $('btnUpload').addEventListener('click', upload);
 $('btnOta').addEventListener('click', otaUpload);
 $('btnReboot').addEventListener('click', rebootTag);
+$('otaShort').checked = IS_IOS;
 $('otaFile').addEventListener('change', () => {
   const f = $('otaFile').files[0];
   $('otaStatus').textContent = f ? `${f.name} (${f.size} bytes)` : '';

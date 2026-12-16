@@ -179,6 +179,9 @@ flash_clock.cmd     rem 2.13" 快速刷机，默认 targets/om6626/build/board21
 - **iPhone / iPad**：Safari 和 iOS 上的浏览器都没有原生 Web Bluetooth；iOS 26 及以上可安装并启用
   beacio / iOSWebBLE 的 Safari 扩展，或使用 Bluefy / WebBLE 等支持 Web Bluetooth 的浏览器；同样需要
   HTTPS 或 localhost。
+- **短帧 OTA**：固件 0.2.14+ 支持 20 字节短帧。iOS 打开页面时“短帧 OTA”默认勾选；
+  其他平台默认用较快的完整帧，也可手动勾选。0.2.13 及更早固件不支持短帧，需先用 Android/网页
+  或 SWD 升级到 0.2.14。
 
 ---
 

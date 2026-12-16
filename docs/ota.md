@@ -237,6 +237,8 @@ baseband 置于复位并保持，直到安装完成、跳转 app 前才释放。
 - **网页工具箱**（`toolbox/index.html`，三个副本同步）：底部“上传固件（OTA）”，选
   `*.ota.bin`。页面用 WebCrypto 计算 SHA-256，逐块等待 ACK；0.2.11+ 由固件自动重启，旧固件
   由网页补发 `0x000F`；`END` 时断开按“可能已重启”处理，并显示失败阶段。需要 HTTPS/安全上下文。
+  0.2.14+ 固件支持短帧；页面在 iOS 上默认勾选“短帧 OTA”，桌面/Android 默认完整帧。0.2.13
+  及更早固件没有短帧命令，勾选短帧会被页面拦截并提示先用 Android/网页或 SWD 升级。
 - **HA 服务** `opendisplay_zk.upload_firmware`：`device_id` + `path`（HA 主机上的
   `*.ota.bin` 路径），返回字节数/块数/耗时/SHA。
 - **命令行**：
