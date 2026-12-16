@@ -47,6 +47,13 @@
 #define BATT_PERIOD_MS       300000u         /* resample interval: 5 min */
 #define BATT_REQUEST_DELAY_MS 2000u          /* settle a fresh link before sampling */
 
+/* The factory VBAT path itself still reads about 8.8% low on this unit:
+ * TTL 3.30 V -> 3.01 V, battery 2.866 V -> 2.62 V.  The measured board
+ * path from the supply to Pin24/VCC has no series resistor, so this is a
+ * conversion-gain trim, not a load-drop correction.  Set to 1000 to use
+ * the unmodified factory calibration. */
+#define BATT_GAIN_TRIM_PM     1095u
+
 volatile int32_t  od_batt_mv;
 volatile int32_t  od_batt_code;
 volatile int32_t  od_batt_alt;
@@ -92,6 +99,7 @@ static void batt_sample(void)
             sum += samples[i];
         }
         mv = sum / (int32_t)(BATT_READ_COUNT - BATT_AVG_FIRST);
+        mv = (mv * (int32_t)BATT_GAIN_TRIM_PM + 500) / 1000;
     }
     drv_adc_control(ADC_CONTROL_DISABLE_CLOCK, NULL);
 
