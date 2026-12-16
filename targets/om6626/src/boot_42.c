@@ -115,7 +115,7 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     char mac[18];
     format_mac(mac, address);
     static const char info[] =
-        "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
+        "FW: "STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
         " 400x300 BWRY";
     draw_text(frame, 10, 8, 2, "ZKONG model:ZKC42B", INK_BLACK);
     draw_text(frame, 10 + 12 * (sizeof("ZKONG model:ZKC42B") - 1) + 12, 12, 1, id, INK_BLACK);

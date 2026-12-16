@@ -111,8 +111,8 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
 {
     static const char hex[] = "0123456789ABCDEF";
     /* 名字和 BLE / NFC / 二维码保持一致：OD_BLE_NAME_PREFIX + 6 位地址 */
-    char title[] = "ZKONG model:ZKC21B  id:" OD_BLE_NAME_PREFIX "000000";
-    const unsigned base = sizeof("ZKONG model:ZKC21B  id:" OD_BLE_NAME_PREFIX) - 1;
+    char title[] = "ZKONG model:ZKC21B id:" OD_BLE_NAME_PREFIX "000000";
+    const unsigned base = sizeof("ZKONG model:ZKC21B|id:" OD_BLE_NAME_PREFIX) - 1;
     for (unsigned i = 0; i < 3; ++i) {
         uint8_t byte = address[2 - i];
         title[base + i * 2] = hex[byte >> 4];
@@ -123,8 +123,8 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     char mac[18];
     format_mac(mac, address);
     static const char info[] =
-        "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
-        " 122x250 BWRY";
+        "FW:"STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
+        "|122x250|BWRY";
     draw_text(frame, 6, 4, 1, title, INK_BLACK);
     draw_text(frame, 6, 15, 1, info, INK_BLACK);
     /* Full BLE address (not just the 6-hex name suffix), in red. */

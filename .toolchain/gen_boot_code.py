@@ -21,7 +21,7 @@ OUT_DIR = ROOT / "targets/om6626/src"
 if not OUT_DIR.is_dir():
     # Compatibility with the original workspace layout.
     OUT_DIR = ROOT / "OpenDisplay-OM6626B/targets/om6626/src"
-TARGETS = (("21", 82), ("42", 200))
+TARGETS = (("21", 88), ("42", 200))
 
 
 def bitmap(size: int) -> list[int]:
