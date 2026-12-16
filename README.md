@@ -185,6 +185,69 @@ flash_clock.cmd     rem 2.13" 快速刷机，默认 targets/om6626/build/board21
 运行时按提示给板子断电重上电即可。板型校验、看门狗暂停、逐扇区校验都在 `tools/flash.py` 里。
 时钟工程用 `刷机_时钟.cmd`（默认 `ZKC21B_Clock/targets/om6626/build/board21/i2c0`）。
 
+### 4.1 批量 BLE 升级
+
+脚本是 `tools/batch_ota.py`。它会扫描 BLE 标签、读取版本和型号，再按目录里的
+`build/ota_test/<版本>/board21|42/i2c0|1` 选择镜像；默认只做 dry-run，不写标签。
+只有当前应用已经 >= 0.2.10（已经是 bootloader + app 布局）的标签才能直接批量
+OTA；更老的标签需要先用 SWD 刷一次。
+
+```powershell
+$py = "D:\Seafile\OM6626B\.venv\Scripts\python.exe"
+cd D:\Seafile\OM6626B\OpenDisplay-OM6626B
+```
+
+先看会升级哪些 2.13 寸标签（不写入）：
+
+```powershell
+& $py tools\batch_ota.py --name-prefix OD-21BNE4- --target-version 0.2.20
+```
+
+单台升级：
+
+```powershell
+& $py tools\batch_ota.py --address C4:F2:41:C7:F6:07 --variant i2c1 --target-version 0.2.20 --apply
+```
+
+批量升级所有 2.13 寸标签：
+
+```powershell
+& $py tools\batch_ota.py --name-prefix OD-21BNE4- --target-version 0.2.20 --apply
+```
+
+批量升级所有 4.2 寸标签：
+
+```powershell
+& $py tools\batch_ota.py --name-prefix OD-42BNE4- --target-version 0.2.20 --apply
+```
+
+排除某台（地址或名称前缀可重复传）：
+
+```powershell
+& $py tools\batch_ota.py --name-prefix OD-21BNE4- --exclude C4:F2:41:C7:F6:07 --target-version 0.2.20 --apply
+```
+
+常用参数：
+
+| 参数 | 作用 |
+|---|---|
+| `--apply` | 真正上传；不加就是 dry-run |
+| `--target-version 0.2.20` | 指定目标版本；不写默认使用 `build/ota_test` 最新版本 |
+| `--variant auto/i2c0/i2c1` | i2c 变体；`auto` 根据当前 build SHA 推断，推断不了时用 `--default-variant`（默认 i2c1） |
+| `--name-prefix` / `--address` | 选择设备；都可重复，建议至少指定一个，避免升级周围所有标签 |
+| `--exclude` | 排除某个地址或名称前缀，可重复 |
+| `--allow-legacy-bootloader` | 允许 0.2.0–0.2.9 应用继续走 OTA（仍需先确认 bootloader 已修） |
+| `--allow-downgrade` | 允许安装比标签当前版本更低的版本 |
+| `--no-verify` | 上传后跳过回读版本校验 |
+
+注意：
+
+- **不指定 `--name-prefix` / `--address` 时会选中周围所有可升级的 OpenDisplay 标签**，办公环境慎用。
+- dry-run 也会建立一次 BLE 连接；0.2.11+ 标签可能失去断开事件，约 60 秒后才重新广播，连续批量时建议直接 `--apply` 或等待。
+- 已经是目标版本或更新的标签会跳过；`0.2.0–0.2.9` 默认跳过，`0.1.x` 不支持 BLE OTA。
+- 脚本会在同一条 BLE 连接上完成读版本、上传和回读校验，避免 60 秒看门狗把设备踢掉。
+- 批量前先拿一台确认屏幕刷新和电池显示，再扩到多台。
+
 ---
 
 ## 5. 上位机页面（`toolbox/`）
