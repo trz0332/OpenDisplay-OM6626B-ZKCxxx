@@ -55,7 +55,17 @@
 <body>
 <main>
   <h1>ZKC21B 四色转换 + 上传</h1>
-  <div class="sub">本地页面，不依赖外网。用 Chrome / Edge 打开 http://localhost:8000/ 使用。</div>
+  <div class="sub">本地页面，不依赖外网。桌面 / Android 用 Chrome / Edge 打开 http://localhost:8000/ 使用；iOS 见下方 Web Bluetooth 提示。</div>
+
+  <div id="bleHint" class="card" style="display:none;border-color:#7a5a1e;background:#2a2113;color:#ffd58a">
+    <b>当前浏览器不能使用 Web Bluetooth</b><br>
+    iPhone / iPad 自带的 Safari 和所有 iOS 浏览器都没有原生 Web Bluetooth。请在 iOS 上使用：
+    <ul style="margin:6px 0 0 18px;padding:0">
+      <li><b>Bluefy / WebBLE</b> 等支持 Web Bluetooth 的 iOS 浏览器；或</li>
+      <li>iOS 26 及以上安装并启用 <b>beacio / iOSWebBLE</b> Safari 扩展，然后刷新本页。</li>
+    </ul>
+    页面还必须通过 <b>HTTPS</b>（或 localhost）打开。Android 用 Chrome，桌面用 Chrome / Edge。
+  </div>
 
   <div class="card">
     <div class="row">
@@ -764,7 +774,27 @@ if (TARGET) {
   $('btnConnect').textContent = `连接 ${TARGET}`;
   log(`NFC 指定设备 ${TARGET}，点“连接”即可（只会列出这一台）`, 'ok');
 }
-$('btnConnect').addEventListener('click', connect);
+/* iOS 自带 Safari（以及所有 iOS 浏览器）没有 Web Bluetooth；在点击前显示说明，
+ * 避免用户看到“连接失败: Cannot read properties of undefined”却不知道原因。 */
+const bleSupported = !!(navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function');
+function explainBleUnavailable() {
+  const msg = !bleSupported
+    ? '当前浏览器不支持 Web Bluetooth。\n\niPhone / iPad 的 Safari 和所有 iOS 浏览器没有 navigator.bluetooth。\n\n请在 iOS 使用 Bluefy / WebBLE，或安装并启用 iOS 26+ 的 beacio / iOSWebBLE Safari 扩展；Android 用 Chrome，桌面用 Chrome / Edge。\n\n页面必须通过 HTTPS 或 localhost 打开。'
+    : '当前页面不是安全上下文（HTTPS 或 localhost），Web Bluetooth 被禁用。\n请改用 HTTPS 或 localhost 打开。';
+  log(msg.split('\n')[0], 'err');
+  alert(msg);
+}
+if (!bleSupported || !window.isSecureContext) {
+  const hint = $('bleHint');
+  if (hint) hint.style.display = 'block';
+}
+$('btnConnect').addEventListener('click', () => {
+  if (!bleSupported || !window.isSecureContext) {
+    explainBleUnavailable();
+    return;
+  }
+  connect();
+});
 $('btnLedSolid').addEventListener('click', () => ledSend('solid'));
 $('btnLedBlink').addEventListener('click', () => ledSend('blink'));
 $('btnLedOff').addEventListener('click', () => ledSend('off'));

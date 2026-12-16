@@ -173,6 +173,9 @@ flash_clock.cmd     rem 2.13" 快速刷机，默认 targets/om6626/build/board21
 - **按设备名自动识别型号**：名字含 `42BNE4` → 400×300 / 30,000 B；否则 122×250 / 7,625 B；
 - URL 带 `?n=<设备名>` 时（NFC 碰一碰 / 扫启动页二维码），连接时**只列出这一台**；
 - 需要 HTTPS 或 localhost（Web Bluetooth 的安全上下文要求）。
+- **iPhone / iPad**：Safari 和 iOS 上的浏览器都没有原生 Web Bluetooth；iOS 26 及以上可安装并启用
+  beacio / iOSWebBLE 的 Safari 扩展，或使用 Bluefy / WebBLE 等支持 Web Bluetooth 的浏览器；同样需要
+  HTTPS 或 localhost。
 
 ---
 
