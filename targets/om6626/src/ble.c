@@ -4,6 +4,7 @@
 
 #include "board.h"
 #include "cal_page.h"
+#include "batt.h"
 #include "ble.h"
 #include "omble.h"
 #include "opendisplay_protocol.h"
@@ -152,12 +153,14 @@ extern volatile uint32_t od_pm_wakes;   /* 调试用：main.c 里的唤醒计数
 
 struct MsdAdvertisement od_msd(void)
 {
-    /* 电池电压字段固定 0 = 未知：板上的采样通路（Pin30/GPIO12）标定不可靠，
-     * 供电检测由用户另行实现（2026-12-11 按要求移除）。 */
+    /* 10 bits, 10 mV/LSB: low 8 bits here, bit 8 in status bit0. 0 = unknown. */
+    uint16_t mv = od_batt_millivolts();
+    uint16_t v10 = mv ? (uint16_t)((mv + 5u) / 10u) : 0u;
     struct MsdAdvertisement msd = {
         .company_id = OD_COMPANY_ID,
-        .battery_voltage_low = 0,
-        .status = (uint8_t)(reboot_flag ? OD_MSD_STATUS_REBOOT_FLAG : 0),
+        .battery_voltage_low = (uint8_t)(v10 & 0xffu),
+        .status = (uint8_t)((reboot_flag ? OD_MSD_STATUS_REBOOT_FLAG : 0) |
+                            ((v10 & 0x100u) ? OD_MSD_STATUS_BATTERY_VOLTAGE_BIT8 : 0)),
     };
 #if OD_PM_SLEEP
     /* 省电实验专用：dynamic[0..1] = 唤醒计数（小端），扫描即可读，
@@ -208,6 +211,7 @@ static void on_event(uint16_t event, const omble_evt_t *evt)
         connection = evt->gap.conn_idx;
         advertise_pending = false;
         conn_activity = board_now();
+        od_batt_request(board_now());      /* refresh before the client reads MSD */
         break;
     case OB_GAP_EVT_DISCONNECTED:
         connection = NO_CONNECTION;
@@ -380,5 +384,4 @@ bool od_ble_poll(uint32_t now)
     }
     return true;
 }
-
 

@@ -23,6 +23,7 @@ struct cal_view {
     int lunar_month;      /* 1..12 */
     int lunar_day;        /* 1..30 */
     bool lunar_leap;      /* 闰月 */
+    uint16_t battery_mv;  /* 最近一次电池采样（mV），0 = 未知 */
 };
 
 /* 由 board 专用文件实现：整页重画并启动一次刷新。 */

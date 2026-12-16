@@ -88,7 +88,7 @@ SDK_INCLUDES = [
 # 两块板共用的源文件
 APP_C_COMMON = ["src/main.c", "src/ble.c", "src/board.c", "src/led.c",
                 "src/protocol.c", "src/calendar.c", "src/cal_page.c",
-                "src/ota.c"]
+                "src/batt.c", "src/ota.c"]
 
 # OTA bootloader source (its own link at OTA_BOOT_BASE)
 BOOT_C = ["src/ota_boot.c"]

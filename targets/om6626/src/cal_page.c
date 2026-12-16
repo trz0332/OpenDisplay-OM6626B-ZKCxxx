@@ -13,6 +13,7 @@
 #include "cjk_cal.h"
 #include "boot_font.h"
 #include "evt_timer.h"
+#include "batt.h"
 
 static uint8_t mode;
 static bool time_valid;
@@ -137,6 +138,7 @@ void cal_render(uint32_t now)
         view.lunar_day = ld;
         view.lunar_leap = leap != 0;
     }
+    view.battery_mv = od_batt_millivolts();
 
     cal_layout_draw(&view, now);
     last_day = view.days;

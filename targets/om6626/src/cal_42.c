@@ -54,6 +54,23 @@ static void draw_ascii_white(unsigned x, unsigned y, unsigned scale, const char 
     }
 }
 
+/* 3.29V, or --.--V before the first valid sample. */
+static void draw_voltage(unsigned x, unsigned y, unsigned scale, uint16_t mv)
+{
+    char vb[7];
+    if (mv == 0) {
+        vb[0] = '-'; vb[1] = '-'; vb[2] = '.'; vb[3] = '-'; vb[4] = '-'; vb[5] = 'V'; vb[6] = 0;
+    } else {
+        vb[0] = (char)('0' + (mv / 1000) % 10);
+        vb[1] = '.';
+        vb[2] = (char)('0' + (mv / 100) % 10);
+        vb[3] = (char)('0' + (mv / 10) % 10);
+        vb[4] = 'V';
+        vb[5] = 0;
+    }
+    draw_ascii(x, y, scale, vb);
+}
+
 static const uint8_t *cjk_lookup(uint32_t cp)
 {
     for (int i = 0; i < CJK_CAL_N; ++i) if (cjk_cal_cp[i] == cp) return cjk_cal_bitmap[i];
@@ -163,9 +180,9 @@ void cal_layout_draw(const struct cal_view *view, uint32_t now)
         for (unsigned x = GRID_X; x < GRID_X + 7 * CELL_W; ++x) fill(x, GRID_Y + r * CELL_H, 1, 1, INK_BLACK);
     for (unsigned x = 0; x < OD_WIDTH; ++x) fill(x, 252, 1, 1, INK_BLACK);
 
-    /* 底部四段：年 | 月日 | 农历 | 周，竖线等分（每段 100 px） */
-    const unsigned seg = OD_WIDTH / 4u;
-    for (unsigned i = 1; i < 4; ++i)
+    /* 底部五段：年 | 月日 | 农历 | 周 | 电池电压，竖线等分（每段 80 px） */
+    const unsigned seg = OD_WIDTH / 5u;
+    for (unsigned i = 1; i < 5; ++i)
         for (unsigned yy = 254; yy < OD_HEIGHT; ++yy) fill(i * seg, yy, 1, 1, INK_BLACK);
 
     char buf[8];
@@ -235,6 +252,14 @@ void cal_layout_draw(const struct cal_view *view, uint32_t now)
         draw_cjk(0x5468, bx + n * 12u + 2u, 264);            /* 周 */
     }
 
+    /* 段 5：电池电压 */
+    {
+        unsigned scale = 2u;
+        unsigned vw = (view->battery_mv ? 5u : 6u) * 6u * scale;
+        unsigned vx = 4u * seg + (seg - vw) / 2u;
+        draw_voltage(vx, 268, scale, view->battery_mv);
+    }
+
     od_panel_start(frame, now);
 }
 
@@ -262,4 +287,3 @@ void cal_layout_ruler(uint32_t now)
     for (unsigned x = 0; x < PAGE_W; x += 25) fill(x, 0, 1, PAGE_H, INK_BLACK);
     od_panel_start(frame, now);
 }
-

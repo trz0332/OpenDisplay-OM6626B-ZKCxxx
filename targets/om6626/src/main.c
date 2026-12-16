@@ -16,6 +16,7 @@
 #endif
 #include "board.h"
 #include "cal_page.h"
+#include "batt.h"
 extern bool od_image_load(void);
 extern void od_show_saved_image(uint32_t);
 
@@ -165,6 +166,9 @@ int main(void)
 
     board_led_color(0, 0, 0);
     __enable_irq();
+    /* Sample the supply once now that the analog/radio blocks are up; the
+     * boot screen and the calendar can then show a real voltage right away. */
+    od_batt_probe();
 #if OD_PM_SLEEP
     pm_sleep_enable(true);
     awake_until = board_now() + OD_TICKS(AWAKE_AFTER_BOOT_MS);
@@ -195,6 +199,7 @@ int main(void)
         ++od_loops;
         od_panel_poll(now);
         cal_tick(now);
+        od_batt_tick(now);
         bool pending = od_ble_poll(now);
 #if OD_PM_SLEEP
         bool busy = od_panel_busy() || pending;

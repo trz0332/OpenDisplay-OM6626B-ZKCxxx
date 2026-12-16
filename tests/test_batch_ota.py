@@ -13,13 +13,13 @@ from custom_components.opendisplay_zk import protocol as od  # noqa: E402
 
 def test_catalog_targets_and_embedded_build_shas() -> None:
     catalog = bo.load_catalog(bo.DEFAULT_RELEASE_ROOT)
-    assert len(catalog) == 42
-    assert bo.latest_version(catalog) == "0.2.14"
-    latest = catalog[("0.2.14", "21", "i2c1")]
-    assert latest.byte_size == 178200
-    assert latest.build_sha == "19f6902df0fe"
+    assert len(catalog) == 46
+    assert bo.latest_version(catalog) == "0.2.15"
+    latest = catalog[("0.2.15", "21", "i2c1")]
+    assert latest.byte_size == 179160
+    assert latest.build_sha == "a1422443e1e4"
     assert latest.path.name.endswith(".ota.bin")
-    assert catalog[("0.2.14", "42", "i2c0")].build_sha == "f86c2d911adc"
+    assert catalog[("0.2.15", "42", "i2c0")].build_sha == "0a84abe4e325"
 
 
 def test_variant_is_inferred_from_current_build_sha() -> None:
@@ -46,14 +46,14 @@ def test_model_validation() -> None:
 
 def test_upgrade_decisions() -> None:
     kwargs = dict(allow_legacy_bootloader=False, allow_downgrade=False)
-    assert bo.decision(od.FirmwareVersion(0, 2, 13, "x"), "0.2.14", **kwargs)[0] == "upgrade"
-    assert bo.decision(od.FirmwareVersion(0, 2, 14, "x"), "0.2.14", **kwargs)[0] == "skip"
-    assert bo.decision(od.FirmwareVersion(0, 2, 9, "x"), "0.2.14", **kwargs)[0] == "legacy"
-    assert bo.decision(od.FirmwareVersion(0, 1, 20, "x"), "0.2.14", **kwargs)[0] == "skip"
-    assert bo.decision(od.FirmwareVersion(0, 2, 15, "x"), "0.2.14", **kwargs)[0] == "skip"
+    assert bo.decision(od.FirmwareVersion(0, 2, 14, "x"), "0.2.15", **kwargs)[0] == "upgrade"
+    assert bo.decision(od.FirmwareVersion(0, 2, 15, "x"), "0.2.15", **kwargs)[0] == "skip"
+    assert bo.decision(od.FirmwareVersion(0, 2, 9, "x"), "0.2.15", **kwargs)[0] == "legacy"
+    assert bo.decision(od.FirmwareVersion(0, 1, 20, "x"), "0.2.15", **kwargs)[0] == "skip"
+    assert bo.decision(od.FirmwareVersion(0, 2, 16, "x"), "0.2.15", **kwargs)[0] == "skip"
     assert bo.decision(
-        od.FirmwareVersion(0, 2, 15, "x"),
-        "0.2.14",
+        od.FirmwareVersion(0, 2, 16, "x"),
+        "0.2.15",
         allow_legacy_bootloader=False,
         allow_downgrade=True,
     )[0] == "upgrade"
