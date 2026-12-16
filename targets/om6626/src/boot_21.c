@@ -29,7 +29,8 @@ static void fill(uint8_t *frame, unsigned x, unsigned y, unsigned width, unsigne
     }
 }
 
-static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, const char *text)
+static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, const char *text,
+                      uint8_t ink)
 {
     for (; *text; ++text, x += 6 * scale) {
         const char *glyph = strchr(boot_font_chars, *text);
@@ -38,10 +39,22 @@ static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, co
         for (unsigned col = 0; col < 5; ++col) {
             for (unsigned row = 0; row < 7; ++row) {
                 if (columns[col] & (1u << row))
-                    fill(frame, x + col * scale, y + row * scale, scale, scale, INK_BLACK);
+                    fill(frame, x + col * scale, y + row * scale, scale, scale, ink);
             }
         }
     }
+}
+
+static void format_mac(char out[18], const uint8_t address[6])
+{
+    static const char hex[] = "0123456789ABCDEF";
+    for (unsigned i = 0; i < 6; ++i) {
+        uint8_t byte = address[5 - i];
+        out[i * 3] = hex[byte >> 4];
+        out[i * 3 + 1] = hex[byte & 15];
+        if (i < 5) out[i * 3 + 2] = ':';
+    }
+    out[17] = '\0';
 }
 
 static void __attribute__((unused)) draw_logo(uint8_t *frame)
@@ -107,10 +120,15 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     }
 
     memset(frame, 0x55, OD_PANEL_BYTES);
-    draw_text(frame, 6, 4, 1, title);
-    draw_text(frame, 6, 15, 1,
-              "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
-              "  122x250 BWRY");
+    char mac[18];
+    format_mac(mac, address);
+    static const char info[] =
+        "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
+        " 122x250 BWRY";
+    draw_text(frame, 6, 4, 1, title, INK_BLACK);
+    draw_text(frame, 6, 15, 1, info, INK_BLACK);
+    /* Full BLE address (not just the 6-hex name suffix), in red. */
+    draw_text(frame, 6 + 6 * (sizeof(info) - 1) + 2, 15, 1, mac, INK_RED);
     fill(frame, 0, 26, OD_HEIGHT, 1, INK_BLACK);
     /* Keep the old home page's four-colour stripe at the bottom.  The
      * codes end at y=112 after moving them up 2 px, so the 10 px stripe

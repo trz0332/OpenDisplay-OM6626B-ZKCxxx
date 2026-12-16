@@ -32,7 +32,8 @@ static void fill(uint8_t *frame, unsigned x, unsigned y, unsigned width, unsigne
     }
 }
 
-static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, const char *text)
+static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, const char *text,
+                      uint8_t ink)
 {
     for (; *text; ++text, x += 6 * scale) {
         const char *glyph = strchr(boot_font_chars, *text);
@@ -41,10 +42,22 @@ static void draw_text(uint8_t *frame, unsigned x, unsigned y, unsigned scale, co
         for (unsigned col = 0; col < 5; ++col) {
             for (unsigned row = 0; row < 7; ++row) {
                 if (columns[col] & (1u << row))
-                    fill(frame, x + col * scale, y + row * scale, scale, scale, INK_BLACK);
+                    fill(frame, x + col * scale, y + row * scale, scale, scale, ink);
             }
         }
     }
+}
+
+static void format_mac(char out[18], const uint8_t address[6])
+{
+    static const char hex[] = "0123456789ABCDEF";
+    for (unsigned i = 0; i < 6; ++i) {
+        uint8_t byte = address[5 - i];
+        out[i * 3] = hex[byte >> 4];
+        out[i * 3 + 1] = hex[byte & 15];
+        if (i < 5) out[i * 3 + 2] = ':';
+    }
+    out[17] = '\0';
 }
 
 /* 二维码指向本机的网页：https://tmall.52hengshan.com:10996/tag?n=OD-42BNE4-XXXXXX
@@ -99,11 +112,16 @@ void od_boot_render(uint8_t frame[OD_PANEL_BYTES], const uint8_t address[6])
     }
 
     memset(frame, 0x55, OD_PANEL_BYTES);
-    draw_text(frame, 10, 8, 2, "ZKONG model:ZKC42B");
-    draw_text(frame, 10 + 12 * (sizeof("ZKONG model:ZKC42B") - 1) + 12, 12, 1, id);
-    draw_text(frame, 10, 28, 2,
-              "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
-              "   400x300 BWRY");
+    char mac[18];
+    format_mac(mac, address);
+    static const char info[] =
+        "FW: " STRINGIFY(OD_FW_MAJOR) "." STRINGIFY(OD_FW_MINOR) "." STRINGIFY(OD_FW_PATCH)
+        " 400x300 BWRY";
+    draw_text(frame, 10, 8, 2, "ZKONG model:ZKC42B", INK_BLACK);
+    draw_text(frame, 10 + 12 * (sizeof("ZKONG model:ZKC42B") - 1) + 12, 12, 1, id, INK_BLACK);
+    draw_text(frame, 10, 28, 2, info, INK_BLACK);
+    /* Full BLE address (not just the 6-hex name suffix), in red. */
+    draw_text(frame, 10 + 12 * (sizeof(info) - 1) + 4, 31, 1, mac, INK_RED);
     fill(frame, 0, 48, OD_WIDTH, 2, INK_BLACK);
     draw_code(frame, 26, 58);
     draw_qr(frame, address, 252, 58);

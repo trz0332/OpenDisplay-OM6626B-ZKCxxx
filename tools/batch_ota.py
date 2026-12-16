@@ -44,7 +44,7 @@ Examples
     python tools/batch_ota.py --address C4:F2:41:C7:F6:07 --variant i2c1 --apply
 
     # use a specific target release
-    python tools/batch_ota.py --target-version 0.2.12 --apply
+    python tools/batch_ota.py --target-version 0.2.13 --apply
 """
 
 from __future__ import annotations
@@ -268,7 +268,7 @@ def decision(
     if current < SAFE_BOOTLOADER_APP and not allow_legacy_bootloader:
         return "legacy", (
             f"{text} < 0.2.10: old bootloader halts after a successful OTA; "
-            "SWD-flash the 0.2.12 combined image first"
+            "SWD-flash the latest combined image first"
         )
     return "upgrade", f"{text} -> {target_version}"
 
