@@ -6,14 +6,13 @@
  *   therefore the sense node; the chip's internal VBAT channel sees the same
  *   node and is used here as a cross-check.
  *
- * Bench calibration, re-anchored 2026-12-11: meter says VCC = 3.292 V while the
- * channel reads code 12632.
- *   => 1 code = 0.2606 mV, full scale (65536) ~ 17.1 V
- *   => mv = code * 3292 / 12632 * trim
- * The earlier anchor (3.00 V == 13224) was 15 % low: it implied 3.45 V at that
- * same code.  One meter reading is all it takes to be off like that, which is
- * why the anchor is written down here with its date and why BATT_TRIM_PM exists
- * for a quick re-scale without touching the maths.
+ * Bench calibration differs between the two boards:
+ *   - i2c1 (NFC, target C7F607): 3.00 V == code 13224.  Re-checked 2026-12-16
+ *     at 3.30 V -> raw ~14584, which fits this slope (~3.31 V).
+ *   - i2c0: V20 bench anchor 3.292 V == code 12632 (2026-12-11).
+ * Using the i2c0 anchor on the i2c1 board made a 3.3 V supply read 3.8 V and
+ * fall outside the old 14000-code window, which showed as "--.--V".  The
+ * calibration is therefore per variant, and the code window covers both.
  *
  * Four reasons the earlier readings were wrong, all avoided here:
  *   1. sampling straight after power-up -- the analog block and its reference
@@ -48,17 +47,22 @@
 #define BATT_ALT_CH         ADC_CH_VBAT     /* channel bit 1 << 1 */
 #define BATT_ALT_INDEX      1
 
-/* Raw code window that can plausibly be this board's VCC while it is running:
- * roughly 1.69 V .. 3.65 V at the calibration below.  Anything else is a
- * mis-sampled channel and is reported as unknown rather than as a voltage. */
+/* Raw code window that can plausibly be this board's VCC while it is running.
+ * Anything else is a mis-sampled channel and is reported as unknown rather
+ * than as a voltage. */
 #define BATT_CODE_MIN       6500u
-#define BATT_CODE_MAX       14000u
+#define BATT_CODE_MAX       16500u
 #define BATT_MV_MIN         1700
 #define BATT_MV_MAX         3600
 
-/* Calibration anchor: 2026-12-11, meter 3.292 V == code 12632. */
-#define BATT_CAL_CODE       12632u
+/* Per-variant anchors (see the note above). */
+#if OD_ENABLE_I2C
+#define BATT_CAL_CODE       13224u          /* i2c1 target */
+#define BATT_CAL_MV         3000u
+#else
+#define BATT_CAL_CODE       12632u          /* i2c0 V20 */
 #define BATT_CAL_MV         3292u
+#endif
 #define BATT_TRIM_PM        1000u           /* per-mille single-point trim */
 
 #define BATT_DISCARD        4               /* first conversions after power-up */
