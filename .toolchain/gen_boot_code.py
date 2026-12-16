@@ -7,8 +7,8 @@ green), then the picture is greyscaled and hard-thresholded.  Rows are padded
 to whole bytes, MSB first.
 
 Outputs (checked into the firmware repo):
-    OpenDisplay-OM6626B/targets/om6626/src/boot_code_21.h   82x82, 11 B/row
-    OpenDisplay-OM6626B/targets/om6626/src/boot_code_42.h  200x200, 25 B/row
+    targets/om6626/src/boot_code_21.h   82x82, 11 B/row
+    targets/om6626/src/boot_code_42.h  200x200, 25 B/row
 """
 from pathlib import Path
 
@@ -17,7 +17,10 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SRC = HERE / "wechat_miniapp_code.png"
-OUT_DIR = ROOT / "OpenDisplay-OM6626B/targets/om6626/src"
+OUT_DIR = ROOT / "targets/om6626/src"
+if not OUT_DIR.is_dir():
+    # Compatibility with the original workspace layout.
+    OUT_DIR = ROOT / "OpenDisplay-OM6626B/targets/om6626/src"
 TARGETS = (("21", 82), ("42", 200))
 
 
