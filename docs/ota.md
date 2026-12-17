@@ -4,7 +4,25 @@
 写入暂存区，重启后由 bootloader 校验、搬到应用槽并启动。**首次升级到这套布局必须用 SWD
 刷一次合并镜像**；之后就可以只用 BLE OTA。
 
-## 0. 本次 0.2.20 交付包（原厂 VBAT 路径 + 实测增益修正）
+## 0. 本次 0.2.21 交付包（电池电压标定修正）
+
+> **本次 0.2.21**：根据可调电源与板载显示的 5 组实测数据修正
+> `BATT_GAIN_TRIM_PM`：
+>
+> | 电源 V | 0.2.20 显示 V |
+> |---:|---:|
+> | 2.50 | 2.57 |
+> | 2.10 | 2.16 |
+> | 2.30 | 2.37 |
+> | 2.70 | 2.78 |
+> | 3.00 | 3.09 |
+>
+> 过原点拟合显示/实际斜率约 `0.971435`，原修正 1095 乘以该斜率约等于
+> `1063.7`，取整为 **1064**。按 1064 计算，五个点预计回到 2.50 / 2.10 /
+> 2.30 / 2.70 / 3.00 V，误差在显示分辨率内。本次只编译，没有刷目标机；
+> 用户自行通过 BLE OTA。
+
+### 0.2.20（历史，原厂 VBAT + 首次增益修正）
 
 > **本次 0.2.20**：保留 0.2.19 的原厂 `ADC_CH_VBAT` + CPFT 校准路径，但在转换结果上
 > 加一项 `BATT_GAIN_TRIM_PM = 1095`（×1.095）的增益修正。依据是目标实测：
@@ -120,6 +138,10 @@
 |---|---|---|
 | 0.2.0 修复基线（旧 0.1.x 首次迁移） | `build/ota_test/0.2.0/board21/i2c0` 或 `i2c1` | i2c0 `439b700ea43f` / i2c1 `c335b77743d5` |
 | 0.2.10（已修 bootloader 跳转与 0.5 s 广播；无连接看门狗） | `build/ota_test/0.2.10/...` | 历史 |
+| **0.2.21 OTA（2.13）** | `build/ota_test/0.2.21/board21/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `884dea2676f5` / i2c1 `a8d563ecb412` |
+| **0.2.21 合并镜像（2.13，必须 SWD）** | `build/ota_test/0.2.21/board21/i2c0` 或 `i2c1` 的 `.bin` | 同上 |
+| **0.2.21 OTA（4.2）** | `build/ota_test/0.2.21/board42/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `77106a92ec62` / i2c1 `d739d7e3869c` |
+| **0.2.21 合并镜像（4.2，必须 SWD）** | `build/ota_test/0.2.21/board42/i2c0` 或 `i2c1` 的 `.bin` | 同上 |
 | **0.2.20 OTA（2.13）** | `build/ota_test/0.2.20/board21/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `03054da5df48` / i2c1 `95e380e03d26` |
 | **0.2.20 合并镜像（2.13，必须 SWD）** | `build/ota_test/0.2.20/board21/i2c0` 或 `i2c1` 的 `.bin` | 同上 |
 | **0.2.20 OTA（4.2）** | `build/ota_test/0.2.20/board42/i2c0` 或 `i2c1` 的 `.ota.bin` | i2c0 `8ded0ef2f670` / i2c1 `2b9037f52f5d` |
@@ -164,26 +186,26 @@
 ### 安装说明
 
 - **bootloader 必须是 0.2.10 或更新**：0.2.0–0.2.9 的 bootloader 带“安装成功也停住”的
-  bug，且 bootloader 不能 OTA 更新。对还没升级过 bootloader 的标签，先 SWD 刷一次 0.2.20
+  bug，且 bootloader 不能 OTA 更新。对还没升级过 bootloader 的标签，先 SWD 刷一次 0.2.21
   合并镜像：
 
   ```powershell
-python flash_win.py --image-dir "targets\om6626\build\ota_test\0.2.20\board21\i2c1" --write
+python flash_win.py --image-dir "targets\om6626\build\ota_test\0.2.21\board21\i2c1" --write
   ```
 
-  刷完确认版本 **0.2.20 / build `95e380e03d26`**（i2c0 为 `03054da5df48`）。
-- **已经刷过 0.2.10 或更新版本的标签**：之后直接 BLE OTA 0.2.20 `.ota.bin`；安装完成后会自动
+  刷完确认版本 **0.2.21 / build `a8d563ecb412`**（i2c0 为 `884dea2676f5`）。
+- **已经刷过 0.2.10 或更新版本的标签**：之后直接 BLE OTA 0.2.21 `.ota.bin`；安装完成后会自动
   重启、跳转，网页/HA 可以重新发现。目标标签 OD-21BNE4-C7F607 的 bootloader 已修复，
-  可以直接 OTA 0.2.20。
+  可以直接 OTA 0.2.21。
 - **要使用 iOS 微信小程序短帧 OTA**：标签必须先具备 0.2.14（或更新）的短帧命令。0.2.13 及
   更早的应用只能接收旧 38 字节 BEGIN，iOS 小程序仍会拦截；请先用 Android 小程序/网页或
   SWD 升级到 0.2.14，之后 iOS 才能用短帧 OTA。
 - **连接后约 60 s 自动恢复广播**：这是 0.2.11 的断链看门狗；正常 OTA 是连续数据，
   不会触发。
-- **0.1.x 标签**：先用 0.2.0 修复基线走一次 SWD，再 SWD 刷 0.2.20 合并镜像。
+- **0.1.x 标签**：先用 0.2.0 修复基线走一次 SWD，再 SWD 刷 0.2.21 合并镜像。
 - **4.2 寸**：使用 `board42` 对应目录。
 
-当前源码版本：2.13" 和 4.2" 都是 **0.2.20**。
+当前源码版本：2.13" 和 4.2" 都是 **0.2.21**。
 
 ## 1. Flash 布局
 
@@ -319,13 +341,13 @@ baseband 置于复位并保持，直到安装完成、跳转 app 前才释放。
 - 型号：BLE 名字 `OD-21BNE4-*` / `OD-42BNE4-*`，并用 `CMD_READ_IDENT` 的
   `122x250` / `400x300` 复核；`OD-24BTTF-*` 等其它型号不会被刷入。
 - 版本：读 `CMD_FIRMWARE_VERSION` 的 `major.minor.patch` 和 build SHA；目标版本默认取
-  `build/ota_test` 最新目录（当前 `0.2.20`），可用 `--target-version` 指定。
+  `build/ota_test` 最新目录（当前 `0.2.21`），可用 `--target-version` 指定。
 - 镜像选择：按型号选 `board21`/`board42`；**i2c0/i2c1 变体从当前 build SHA 在
   `build/ota_test` 历史镜像中反查**（例如 0.2.11 的 `cffd8c4bf9a7` 是 2.13 i2c1），
   反查不到时用 `--default-variant`（默认 `i2c1`），也可用 `--variant` 强制。
 - 升级策略：
   - 当前版本等于/高于目标：跳过（`--allow-downgrade` 才允许降级）；
-  - 当前版本 < 0.2.10：跳过，提示先用 SWD 刷 0.2.20 合并镜像（旧 bootloader 的
+  - 当前版本 < 0.2.10：跳过，提示先用 SWD 刷 0.2.21 合并镜像（旧 bootloader 的
     OTA 停止 bug 不能用 OTA 修）；`--allow-legacy-bootloader` 仅用于已知 bootloader
     已被 SWD 修过的 0.2.0–0.2.9 app；
   - 0.1.x 没有 OTA 支持，总是跳过；
@@ -349,7 +371,7 @@ python tools/batch_ota.py --address C4:F2:41:C7:F6:07 --apply
 
 脚本会逐台打印当前版本、目标镜像、进度和 OTA 后的回读校验（`--no-verify` 可关）。
 当前标签如果 app >= 0.2.10 但 bootloader 实际仍是旧版（例如 app 是通过旧 bootloader
-OTA 上去后又断电启动的），需要先用 SWD 刷一次 0.2.20 合并镜像；脚本无法从 BLE 读
+OTA 上去后又断电启动的），需要先用 SWD 刷一次 0.2.21 合并镜像；脚本无法从 BLE 读
 bootloader 版本。
 
 ## 5. 注意事项
