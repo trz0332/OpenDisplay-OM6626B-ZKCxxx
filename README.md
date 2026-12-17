@@ -213,31 +213,37 @@ cd D:\Seafile\OM6626B\OpenDisplay-OM6626B
 先看会升级哪些 2.13 寸标签（不写入）：
 
 ```powershell
-& $py tools\batch_ota.py --name-prefix OD-21BNE4- --target-version 0.2.20
+& $py tools\batch_ota.py --name-prefix OD-21BNE4-
 ```
 
 单台升级：
 
 ```powershell
-& $py tools\batch_ota.py --address C4:F2:41:C7:F6:07 --variant i2c1 --target-version 0.2.20 --apply
+& $py tools\batch_ota.py --address C4:F2:41:C7:F6:07 --variant i2c1 --apply
 ```
 
 批量升级所有 2.13 寸标签：
 
 ```powershell
-& $py tools\batch_ota.py --name-prefix OD-21BNE4- --target-version 0.2.20 --apply
+& $py tools\batch_ota.py --name-prefix OD-21BNE4- --apply
 ```
 
 批量升级所有 4.2 寸标签：
 
 ```powershell
-& $py tools\batch_ota.py --name-prefix OD-42BNE4- --target-version 0.2.20 --apply
+& $py tools\batch_ota.py --name-prefix OD-42BNE4- --apply
+```
+
+指定目标版本（不写 `--target-version` 时自动使用 `build/ota_test` 最新目录）：
+
+```powershell
+& $py tools\batch_ota.py --name-prefix OD-21BNE4- --target-version 0.2.23 --apply
 ```
 
 排除某台（地址或名称前缀可重复传）：
 
 ```powershell
-& $py tools\batch_ota.py --name-prefix OD-21BNE4- --exclude C4:F2:41:C7:F6:07 --target-version 0.2.20 --apply
+& $py tools\batch_ota.py --name-prefix OD-21BNE4- --exclude C4:F2:41:C7:F6:07 --apply
 ```
 
 常用参数：
@@ -245,7 +251,7 @@ cd D:\Seafile\OM6626B\OpenDisplay-OM6626B
 | 参数 | 作用 |
 |---|---|
 | `--apply` | 真正上传；不加就是 dry-run |
-| `--target-version 0.2.20` | 指定目标版本；不写默认使用 `build/ota_test` 最新版本 |
+| `--target-version <版本>` | 指定目标版本；不写默认使用 `build/ota_test` 最新版本。脚本首行 `target:` 会打印实际使用版本 |
 | `--variant auto/i2c0/i2c1` | i2c 变体；`auto` 根据当前 build SHA 推断，推断不了时用 `--default-variant`（默认 i2c1） |
 | `--name-prefix` / `--address` | 选择设备；都可重复，建议至少指定一个，避免升级周围所有标签 |
 | `--exclude` | 排除某个地址或名称前缀，可重复 |
@@ -256,6 +262,7 @@ cd D:\Seafile\OM6626B\OpenDisplay-OM6626B
 注意：
 
 - **不指定 `--name-prefix` / `--address` 时会选中周围所有可升级的 OpenDisplay 标签**，办公环境慎用。
+- **如果脚本首行显示 `target: 0.2.20` 而标签当前已经是 0.2.20，所有标签都会 `SKIP: already at target version`**；要升级到新版本，去掉 `--target-version`（用最新目录）或指定更新的版本，如 `--target-version 0.2.23`。
 - dry-run 也会建立一次 BLE 连接；0.2.11+ 标签可能失去断开事件，约 60 秒后才重新广播，连续批量时建议直接 `--apply` 或等待。
 - 已经是目标版本或更新的标签会跳过；`0.2.0–0.2.9` 默认跳过，`0.1.x` 不支持 BLE OTA。
 - 脚本会在同一条 BLE 连接上完成读版本、上传和回读校验，避免 60 秒看门狗把设备踢掉。
