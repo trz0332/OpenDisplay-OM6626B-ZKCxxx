@@ -41,6 +41,13 @@ async def test_read_info_parses_version_msd_and_identity() -> None:
     assert (info.ident.width, info.ident.height) == (122, 250)
 
 
+async def test_read_msd_returns_the_advertised_battery() -> None:
+    device = FakeDevice(od.MODEL_21, battery_mv=3310)
+    msd = await _client(device).async_read_msd()
+    assert msd.battery_voltage_mv == 3310
+    assert msd.battery_voltage_v == pytest.approx(3.31)
+
+
 # ---------------------------------------------------------------------------
 # Clock calibration
 # ---------------------------------------------------------------------------

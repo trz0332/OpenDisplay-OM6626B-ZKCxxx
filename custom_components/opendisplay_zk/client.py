@@ -238,6 +238,19 @@ class OpenDisplayClient:
                     )
             return DeviceInfo(firmware=firmware, msd=msd, ident=ident)
 
+    async def async_read_msd(self, settle_s: float = 0.0) -> od.MsdAdvertisement:
+        """Read the MSD, optionally after a connection-triggered VBAT sample.
+
+        The firmware schedules a fresh battery sample about 2 s after a BLE
+        connection.  Waiting inside the session lets the caller read that
+        sample instead of the value cached before the connection.
+        """
+        async with self._session() as session:
+            if settle_s > 0:
+                await asyncio.sleep(settle_s)
+            response = await session.command(od.CMD_READ_MSD)
+            return od.parse_msd(response.data)
+
     # -- time / page ------------------------------------------------------
     async def async_sync_time(self, moment: datetime | None = None) -> datetime:
         """Send the current (or given) wall clock to the tag."""

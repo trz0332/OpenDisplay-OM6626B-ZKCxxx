@@ -186,6 +186,21 @@ class OpenDisplayRuntime:
         self.state.info = info
         self.state.firmware = info.firmware
         self.state.battery_voltage_mv = info.msd.battery_voltage_mv
+        if self.state.battery_voltage_mv is None:
+            # The scan-response MSD can be stale/empty at the exact instant of
+            # setup.  A connection makes the firmware take a fresh sample after
+            # ~2 s; if the first read had no battery, read once more inside one
+            # session so the sensor starts with a value.
+            try:
+                msd = await self.client.async_read_msd(settle_s=3.0)
+            except (OpenDisplayError, TimeoutError) as err:
+                _LOGGER.debug(
+                    "%s: initial battery retry failed: %s",
+                    self.address,
+                    err,
+                )
+            else:
+                self.state.battery_voltage_mv = msd.battery_voltage_mv
         self.state.available = True
         if (
             info.ident is not None
@@ -217,7 +232,10 @@ class OpenDisplayRuntime:
                 self.hass,
                 self._async_on_advertisement,
                 BluetoothCallbackMatcher(address=self.address),
-                BluetoothScanningMode.PASSIVE,
+                # The firmware puts the MSD in the scan response, so passive
+                # scanning never sees the battery field.  Active scanning asks
+                # for the scan response and keeps the voltage sensor fresh.
+                BluetoothScanningMode.ACTIVE,
             )
         )
         self._unsubscribers.append(
@@ -314,7 +332,10 @@ class OpenDisplayRuntime:
                     err,
                 )
             else:
-                if msd.battery_voltage_mv != self.state.battery_voltage_mv:
+                if (
+                    msd.battery_voltage_mv is not None
+                    and msd.battery_voltage_mv != self.state.battery_voltage_mv
+                ):
                     self.state.battery_voltage_mv = msd.battery_voltage_mv
                     changed = True
         if changed:

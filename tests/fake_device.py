@@ -48,12 +48,14 @@ class FakeDevice:
         sha: str = "0123456789ab",
         refresh_delay: float = 0.02,
         page_refresh_delay: float = 0.0,
+        battery_mv: int | None = None,
     ) -> None:
         self.model = model
         self.major = major
         self.minor = minor
         self.patch = patch
         self.sha = sha
+        self.battery_mv = battery_mv
         self.refresh_delay = refresh_delay
         # Page switches refresh the panel without any completion notification;
         # 0 keeps the tests fast while still exercising the START retry.
@@ -131,10 +133,11 @@ class FakeDevice:
             )
             return
         if opcode == od.CMD_READ_MSD:
+            v10 = (self.battery_mv + 5) // 10 if self.battery_mv else 0
             msd = (
                 od.COMPANY_ID.to_bytes(2, "little")
                 + bytes(11)
-                + bytes((25, 0, 0x02))
+                + bytes((25, v10 & 0xFF, 0x02 | ((v10 >> 8) & 1)))
             )
             notify.put_nowait(bytes((od.RESP_ACK, 0x44)) + msd)
             return
