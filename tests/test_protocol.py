@@ -146,6 +146,18 @@ def test_parse_msd_battery_10bit() -> None:
     assert msd.battery_voltage_v == pytest.approx(3.0)
 
 
+def test_parse_msd_advertisement_payload() -> None:
+    payload = bytes(11) + bytes((25, 0x2C, 0x01))
+    msd = od.parse_msd_advertisement(payload)
+    assert msd.company_id == od.COMPANY_ID
+    assert msd.battery_voltage_mv == 0x12C * 10
+
+
+def test_parse_msd_advertisement_requires_14_bytes() -> None:
+    with pytest.raises(ValueError):
+        od.parse_msd_advertisement(bytes(13))
+
+
 # ---------------------------------------------------------------------------
 # Identity (0x0046)
 # ---------------------------------------------------------------------------

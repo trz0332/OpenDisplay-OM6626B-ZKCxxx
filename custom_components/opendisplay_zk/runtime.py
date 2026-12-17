@@ -61,6 +61,7 @@ class OpenDisplayState:
 
     available: bool = False
     firmware: od.FirmwareVersion | None = None
+    battery_voltage_mv: int | None = None
     rssi: int | None = None
     page: str | None = None
     led_on: bool = False
@@ -184,6 +185,7 @@ class OpenDisplayRuntime:
         info = await self._async_interrogate()
         self.state.info = info
         self.state.firmware = info.firmware
+        self.state.battery_voltage_mv = info.msd.battery_voltage_mv
         self.state.available = True
         if (
             info.ident is not None
@@ -301,6 +303,20 @@ class OpenDisplayRuntime:
         if service_info.rssi and service_info.rssi != self.state.rssi:
             self.state.rssi = service_info.rssi
             changed = True
+        payload = service_info.manufacturer_data.get(od.COMPANY_ID)
+        if payload is not None:
+            try:
+                msd = od.parse_msd_advertisement(payload)
+            except ValueError as err:
+                _LOGGER.debug(
+                    "%s: ignoring unparsable MSD advertisement: %s",
+                    self.address,
+                    err,
+                )
+            else:
+                if msd.battery_voltage_mv != self.state.battery_voltage_mv:
+                    self.state.battery_voltage_mv = msd.battery_voltage_mv
+                    changed = True
         if changed:
             self.async_notify()
 
@@ -614,7 +630,9 @@ class OpenDisplayRuntime:
             "msd": None
             if info is None
             else {
-                "battery_voltage_v": info.msd.battery_voltage_v,
+                "battery_voltage_v": None
+                if self.state.battery_voltage_mv is None
+                else self.state.battery_voltage_mv / 1000,
                 "chip_temperature_c": info.msd.chip_temperature_c,
                 "reboot_flag": info.msd.reboot_flag,
             },

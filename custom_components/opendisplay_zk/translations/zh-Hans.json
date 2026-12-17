@@ -153,6 +153,9 @@
       "firmware_version": {
         "name": "固件版本"
       },
+      "battery_voltage": {
+        "name": "电池电压"
+      },
       "rssi": {
         "name": "信号强度"
       },

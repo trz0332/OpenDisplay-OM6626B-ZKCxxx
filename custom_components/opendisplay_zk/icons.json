@@ -30,6 +30,9 @@
       "firmware_version": {
         "default": "mdi:chip"
       },
+      "battery_voltage": {
+        "default": "mdi:battery"
+      },
       "rssi": {
         "default": "mdi:signal"
       },

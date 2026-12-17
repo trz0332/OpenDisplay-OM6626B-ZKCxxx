@@ -419,8 +419,7 @@ def parse_msd(data: bytes) -> MsdAdvertisement:
 
     Layout: ``company_id:2 LE, dynamic[11], chip_temperature, voltage_low,
     status``.  ``status`` bit 0 is the high bit of a 10-bit voltage in 10 mV
-    units; this firmware build reports 0 (unknown) because the board's ADC path
-    was removed.
+    units; 0 means the firmware has no valid sample yet.
     """
     if len(data) < 16:
         raise ValueError(f"MSD payload too short: {data.hex()}")
@@ -437,6 +436,20 @@ def parse_msd(data: bytes) -> MsdAdvertisement:
         encryption_enabled=bool(status & 0x08),
         raw=bytes(data[:16]),
     )
+
+
+def parse_msd_advertisement(
+    payload: bytes, company_id: int = COMPANY_ID
+) -> MsdAdvertisement:
+    """Parse the manufacturer-data payload (the company id is stripped).
+
+    Bleak/Home Assistant expose manufacturer data as
+    ``{company_id: bytes_without_company_id}``, while the command reply and
+    :func:`parse_msd` include the two-byte company id.
+    """
+    if len(payload) != 14:
+        raise ValueError(f"MSD advertisement payload must be 14 bytes: {payload.hex()}")
+    return parse_msd(company_id.to_bytes(2, "little") + payload)
 
 
 @dataclass(frozen=True)

@@ -153,6 +153,9 @@
       "firmware_version": {
         "name": "Firmware"
       },
+      "battery_voltage": {
+        "name": "Battery voltage"
+      },
       "rssi": {
         "name": "Signal strength"
       },

@@ -26,6 +26,7 @@ ENTITY_KEYS = {
     "select": {"page"},
     "sensor": {
         "firmware_version",
+        "battery_voltage",
         "rssi",
         "last_time_sync",
         "last_upload",

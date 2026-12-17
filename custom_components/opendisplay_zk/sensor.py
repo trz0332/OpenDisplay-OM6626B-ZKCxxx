@@ -1,4 +1,4 @@
-"""Diagnostic sensors: firmware, signal strength and the calibration timestamps."""
+"""Diagnostic sensors: firmware, battery voltage, RSSI and timestamps."""
 
 from __future__ import annotations
 
@@ -9,7 +9,11 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, SIGNAL_STRENGTH_DECIBELS_MILLIWATT
+from homeassistant.const import (
+    EntityCategory,
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    UnitOfElectricPotential,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -30,6 +34,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             OpenDisplayFirmwareSensor(runtime),
+            OpenDisplayBatteryVoltageSensor(runtime),
             OpenDisplayRssiSensor(runtime),
             OpenDisplayLastSyncSensor(runtime),
             OpenDisplayLastUploadSensor(runtime),
@@ -80,6 +85,26 @@ class OpenDisplayRssiSensor(OpenDisplayEntity, SensorEntity):
     def native_value(self) -> int | None:
         """Return the most recent RSSI in dBm."""
         return self.runtime.state.rssi
+
+
+class OpenDisplayBatteryVoltageSensor(OpenDisplayEntity, SensorEntity):
+    """Battery voltage reported in the tag's manufacturer data."""
+
+    _attr_translation_key = "battery_voltage"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.VOLTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfElectricPotential.VOLT
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, runtime: OpenDisplayRuntime) -> None:
+        super().__init__(runtime, "battery_voltage")
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the last valid VBAT sample in volts."""
+        mv = self.runtime.state.battery_voltage_mv
+        return None if mv is None else mv / 1000
 
 
 class _TimestampSensor(OpenDisplayEntity, SensorEntity):
