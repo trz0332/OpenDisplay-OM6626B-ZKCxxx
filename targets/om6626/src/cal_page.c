@@ -186,7 +186,7 @@ void cal_battery_tick(uint32_t now)
     /* Redraw once a first valid sample arrives, or when the displayed 0.01 V
      * value has moved noticeably. Sampling itself is slow (5 min), so this
      * does not cause continuous e-paper refreshes. */
-    if (last_battery_mv == 0 || diff >= 30u) cal_render(now);
+    if (last_battery_mv == 0 || diff >= 100u) cal_render(now);
 }
 
 void cal_tick(uint32_t now)

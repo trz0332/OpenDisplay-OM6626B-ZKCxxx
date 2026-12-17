@@ -32,8 +32,10 @@ enum {
     OD_I2C_HZ = 100000
 };
 
-/* All deadlines use the wrapping 32.768 kHz PMU timer. */
-#define OD_TICKS(ms) (((ms) * 32768u + 999u) / 1000u)
+/* All deadlines use the wrapping 32.768 kHz PMU timer.  Use 64-bit math here:
+ * the 300000 ms battery period would overflow the 32-bit multiply
+ * (300000 * 32768 > 2^32) and silently become ~38 s. */
+#define OD_TICKS(ms) ((uint32_t)(((uint64_t)(ms) * 32768u + 999u) / 1000u))
 
 #define OD_FW_MAJOR 0
 #define OD_FW_MINOR 2
