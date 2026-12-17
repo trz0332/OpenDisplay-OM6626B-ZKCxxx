@@ -7,6 +7,7 @@
 
 #include "opendisplay_structs.h"
 #include "od_board.h"
+#include "od_version.h"
 
 /* 几何与板级特性由 od_board.h 提供（-DOD_BOARD_42 选 4.2 寸）。 */
 enum {
@@ -36,10 +37,6 @@ enum {
  * the 300000 ms battery period would overflow the 32-bit multiply
  * (300000 * 32768 > 2^32) and silently become ~38 s. */
 #define OD_TICKS(ms) ((uint32_t)(((uint64_t)(ms) * 32768u + 999u) / 1000u))
-
-#define OD_FW_MAJOR 0
-#define OD_FW_MINOR 2
-/* OD_FW_PATCH 由 od_board.h 按板子给 */
 
 #ifndef OD_ENABLE_I2C
 #define OD_ENABLE_I2C 0

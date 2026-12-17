@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* 板级差异集中在这个文件：几何、颜色映射、掉电保存、BLE 名字、NFC URL、版本号。
+/* 板级差异集中在这个文件：几何、颜色映射、掉电保存、BLE 名字、NFC URL。
+ * 固件版本号在 od_version.h。
  *
  * 编译时用 -DOD_BOARD_42 选择 4.2"（ZKC42B-NE4），不定义则是 2.13"（ZKC21B-NAE4）。
  * 显示、启动页、日历排版这些“整块不一样”的部分放在各自的 .c 里：
@@ -34,8 +35,6 @@
 /* 400 能被 4 整除：面板缓冲就是主机帧，不需要独立的 panel_frame */
 #define OD_FRAME_IS_IMAGE   1
 
-#define OD_FW_PATCH         22
-
 #else
 
 /* ---------- ZKC21B-NAE4：2.13" 122x250 四色 ---------- */
@@ -57,8 +56,6 @@
 
 /* 122 不能被 4 整除：需要 8000 字节的面板缓冲来重打包 */
 #define OD_FRAME_IS_IMAGE   0
-
-#define OD_FW_PATCH         22
 
 #endif
 
